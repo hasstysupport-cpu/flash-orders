@@ -224,7 +224,7 @@ export default function CartScreen() {
           <View style={styles.cashRow}>
             <Icon name="cash-outline" size={15} color={COLORS.ok} />
             <Txt size={12} color={COLORS.ok}>
-              الدفع كاش للمندوب وقت التسليم
+              الدفع كاش للطيار وقت التسليم
             </Txt>
           </View>
         </View>

@@ -73,7 +73,7 @@ export default function RegisterScreen() {
         return;
       }
 
-      setNote('الحساب اتعمل. لو مطلوب تأكيد إيميل، اقفل الخيار من إعدادات Supabase وبعدها سجّل دخول');
+      setNote('الحساب اتعمل، بس محتاج تفعيل. كلّم الدعم.');
     } catch (caught) {
       const message = String(caught?.message || '');
       if (message.toLowerCase().includes('already')) {
@@ -93,7 +93,7 @@ export default function RegisterScreen() {
     >
       <ScrollView contentContainerStyle={{ padding: SPACE.xl, paddingTop: SPACE.xxl }}>
         <Txt size={26} weight="bold">
-          {asDriver ? 'حساب سواق جديد' : 'حساب جديد'}
+          {asDriver ? 'حساب طيار جديد' : 'حساب جديد'}
         </Txt>
         <Txt size={14} color={COLORS.muted} style={{ marginTop: SPACE.xs, marginBottom: SPACE.xl }}>
           {asDriver ? 'سجّل وابعت طلب التفعيل، وبعدها تستقبل المشاوير' : 'رقمك هو حسابك، من غير إيميل'}

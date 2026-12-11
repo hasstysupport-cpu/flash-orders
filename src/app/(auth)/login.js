@@ -14,7 +14,7 @@ const LOGO = require('../../../assets/images/logo.png');
 
 const ROLES = [
   { key: 'customer', label: 'عميل', hint: 'اطلب مشوار' },
-  { key: 'driver', label: 'سواق', hint: 'استلم مشاوير' },
+  { key: 'driver', label: 'طيار', hint: 'استلم مشاوير' },
 ];
 
 export default function LoginScreen() {
@@ -48,7 +48,7 @@ export default function LoginScreen() {
       if (message.toLowerCase().includes('invalid login')) {
         setError('الرقم أو الباسورد غلط. لو لسه مسجلتش، اعمل حساب جديد');
       } else if (message.toLowerCase().includes('not confirmed')) {
-        setError('الحساب محتاج تأكيد. اقفل تأكيد الإيميل من إعدادات Supabase');
+        setError('الحساب ده محتاج تفعيل. كلّم الدعم وهو يفعّلهولك.');
       } else {
         setError(message || 'مش عارفين ندخلك دلوقتي، جرّب تاني');
       }
@@ -78,7 +78,7 @@ export default function LoginScreen() {
           <View style={styles.card}>
             {!isConfigured ? (
               <View style={{ marginBottom: SPACE.md }}>
-                <ErrorNote message="محتاجين إعدادات Supabase. انسخ mobile/.env.example لـ mobile/.env وحط المفاتيح، وبعدها شغّل npx expo start --clear" />
+                <ErrorNote message="الخدمة مش متاحة دلوقتي. جرّب تاني بعد شوية." />
               </View>
             ) : null}
 

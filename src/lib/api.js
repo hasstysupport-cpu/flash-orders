@@ -968,3 +968,72 @@ export async function reactToReview(reviewId, userId, reaction) {
   await run(supabase.from('review_reactions').insert({ review_id: reviewId, user_id: userId, reaction }));
   return { reaction };
 }
+
+// --- support tickets ------------------------------------------------------
+// A ticket is a thread: the customer opens it with a subject and a message, and
+// an admin reply lands in the same thread and writes a notification.
+
+export const SUPPORT_SUBJECTS = [
+  'مشكلة في طلب',
+  'مشكلة في الدفع',
+  'مشكلة مع محل',
+  'مشكلة مع طيار',
+  'حسابي أو بياناتي',
+  'اقتراح أو شكوى',
+];
+
+export function getMyTickets(userId) {
+  return run(
+    supabase
+      .from('support_tickets')
+      .select('id, subject, status, order_id, created_at, updated_at')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false }),
+  );
+}
+
+export function getTicket(ticketId) {
+  return run(
+    supabase
+      .from('support_tickets')
+      .select('id, subject, status, order_id, user_id, created_at')
+      .eq('id', ticketId)
+      .maybeSingle(),
+  );
+}
+
+export function getTicketMessages(ticketId) {
+  return run(
+    supabase
+      .from('support_messages')
+      .select('id, sender_role, body, photo_url, created_at')
+      .eq('ticket_id', ticketId)
+      .order('created_at'),
+  );
+}
+
+export async function openTicket({ userId, subject, body, orderId, photoUrl }) {
+  const ticket = await run(
+    supabase
+      .from('support_tickets')
+      .insert({ user_id: userId, subject, order_id: orderId || null })
+      .select('id')
+      .single(),
+  );
+  await run(
+    supabase
+      .from('support_messages')
+      .insert({ ticket_id: ticket.id, sender_id: userId, sender_role: 'customer', body: body.trim(), photo_url: photoUrl || null }),
+  );
+  return ticket;
+}
+
+export function replyToTicket({ ticketId, userId, body }) {
+  return run(
+    supabase
+      .from('support_messages')
+      .insert({ ticket_id: ticketId, sender_id: userId, sender_role: 'customer', body: body.trim() })
+      .select('id')
+      .single(),
+  );
+}

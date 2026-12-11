@@ -143,6 +143,13 @@ export default function AccountScreen() {
 
           <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
             <LinkRow
+              icon="call"
+              label="الدعم والمشاكل"
+              hint="افتح تذكرة ورد علينا من هنا"
+              onPress={() => router.push('/support')}
+            />
+            <View style={styles.divider} />
+            <LinkRow
               icon="trash-outline"
               label="حذف بياناتي"
               hint="بيمسح بياناتك وسجلك، وحسابك بيفضل شغال"

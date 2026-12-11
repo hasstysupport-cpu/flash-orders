@@ -69,7 +69,7 @@ export function useNearbyDrivers() {
           lng: row.lng,
           heading: Number(row.heading) || 0,
           type: 'driver',
-          label: row.providers?.name || 'سواق',
+          label: row.providers?.name || 'طيار',
         })),
     [rows],
   );
