@@ -31,8 +31,11 @@ import {
   FlaskConical,
   Globe,
   Hammer,
+  Heart,
   Home,
   Info,
+  LifeBuoy,
+  LogOut,
   Locate,
   Map,
   MapPin,
@@ -93,6 +96,12 @@ const MAP = {
   'cafe-outline': UtensilsCrossed,
 
   'construct-outline': Wrench,
+
+  // Favourites and the drawer
+  heart: Heart,
+  'heart-outline': Heart,
+  'log-out-outline': LogOut,
+  'headset-outline': LifeBuoy,
   'build-outline': Wrench,
   'hammer-outline': Hammer,
   'settings-outline': Settings,

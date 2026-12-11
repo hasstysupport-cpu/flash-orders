@@ -13,6 +13,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 
+import AppDrawer from '../../components/AppDrawer';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Stars, Txt } from '../../components/ui';
@@ -35,6 +36,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [unread, setUnread] = useState(0);
+  const [drawer, setDrawer] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -175,7 +177,12 @@ export default function HomeScreen() {
               </View>
             ) : null}
           </Pressable>
-          <Pressable onPress={() => router.push('/account')} style={styles.avatar} accessibilityLabel="حسابي">
+          <Pressable
+            onPress={() => setDrawer(true)}
+            style={styles.avatar}
+            accessibilityLabel="القائمة"
+            testID="open-drawer"
+          >
             <Txt size={13} weight="bold" color={COLORS.bg}>
               {(profile?.full_name || 'ف').slice(0, 1)}
             </Txt>
@@ -386,6 +393,8 @@ export default function HomeScreen() {
           <Icon name="chevron-back" size={18} color={COLORS.orange} />
         </Pressable>
       </ScrollView>
+
+      <AppDrawer open={drawer} onClose={() => setDrawer(false)} />
     </View>
   );
 }

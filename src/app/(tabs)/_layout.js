@@ -52,9 +52,30 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="favourites"
+        options={{
+          title: 'المفضلة',
+          tabBarIcon: ({ color, focused }) => (
+            <Icon name={focused ? 'heart' : 'heart-outline'} size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="offers"
+        options={{
+          title: 'العروض',
+          tabBarIcon: ({ color, focused }) => (
+            <Icon name={focused ? 'pricetag' : 'pricetag-outline'} size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="account"
         options={{
           title: 'حسابي',
+          // Reachable from the drawer, not from the bar: five tabs at his width
+          // squeeze the labels.
+          href: null,
           tabBarIcon: ({ color, focused }) => (
             <Icon name={focused ? 'person' : 'person-outline'} size={23} color={color} />
           ),

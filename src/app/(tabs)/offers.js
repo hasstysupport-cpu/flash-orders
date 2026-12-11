@@ -7,13 +7,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Icon from '../components/Icon';
-import Photo from '../components/Photo';
-import { Empty, Txt } from '../components/ui';
-import ComplaintButton from '../components/ComplaintButton';
-import { findPromoCode, getActivePromos } from '../lib/api';
-import { useCart } from '../lib/cart';
-import { COLORS, RADIUS, SPACE } from '../lib/constants';
+import Icon from '../../components/Icon';
+import Photo from '../../components/Photo';
+import { Empty, Txt } from '../../components/ui';
+import ComplaintButton from '../../components/ComplaintButton';
+import { findPromoCode, getActivePromos } from '../../lib/api';
+import { useCart } from '../../lib/cart';
+import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 
 export default function OffersScreen() {
   const router = useRouter();

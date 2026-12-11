@@ -12,7 +12,13 @@ import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Loading, Stars, Txt } from '../../components/ui';
 import ComplaintButton from '../../components/ComplaintButton';
-import { getAddresses, getProvider, getShopEta } from '../../lib/api';
+import {
+  getAddresses,
+  getFavouriteItems,
+  getProvider,
+  getShopEta,
+  toggleFavouriteItem,
+} from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
@@ -48,6 +54,7 @@ export default function VendorScreen() {
     };
   }, [shop?.id, profile?.id]);
   const [items, setItems] = useState([]);
+  const [savedItems, setSavedItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -58,6 +65,10 @@ export default function VendorScreen() {
       const detail = await getProvider(id);
       setShop(detail.provider || null);
       setItems((detail.listings || []).filter((row) => row.available));
+      if (profile?.id) {
+        const saved = await getFavouriteItems(profile.id).catch(() => []);
+        setSavedItems((saved || []).map((row) => row.listing_id));
+      }
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -70,6 +81,24 @@ export default function VendorScreen() {
   }, [load]);
 
   const inCart = (listingId) => cart.items.find((row) => row.listingId === listingId)?.qty || 0;
+
+  // Saving an item is a toggle; the heart fills when it is saved, so the screen
+  // never claims something is saved that is not.
+  const toggleItem = async (item) => {
+    if (!profile?.id) return;
+    try {
+      const result = await toggleFavouriteItem({
+        userId: profile.id,
+        listingId: item.id,
+        providerId: shop.id,
+      });
+      setSavedItems((current) =>
+        result.saved ? [...current, item.id] : current.filter((row) => row !== item.id),
+      );
+    } catch (caught) {
+      setError(caught.message);
+    }
+  };
 
   const add = (item) => {
     cart.add(
@@ -188,6 +217,18 @@ export default function VendorScreen() {
                   </Txt>
                 </View>
                 <View style={styles.stepper}>
+                  <Pressable
+                    onPress={() => toggleItem(item)}
+                    hitSlop={8}
+                    accessibilityLabel="حفظ في المفضلة"
+                    testID={`fav-item-${item.id}`}
+                  >
+                    <Icon
+                      name={savedItems.includes(item.id) ? 'heart' : 'heart-outline'}
+                      size={18}
+                      color={savedItems.includes(item.id) ? COLORS.danger : COLORS.muted}
+                    />
+                  </Pressable>
                   {qty > 0 ? (
                     <>
                       <Pressable

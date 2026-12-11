@@ -849,6 +849,60 @@ export function reportOrderMessage(id, reason) {
 }
 
 // --- favourites and saved addresses --------------------------------------
+
+// A shop the customer saved, with the facts the list needs to be useful.
+export function getFavouriteShops(userId) {
+  return run(
+    supabase
+      .from('favourites')
+      .select('id, provider_id, providers(id, name, type, rating, rating_count, delivery_fee, min_order, is_open, cover_url, areas(name))')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+  );
+}
+
+// An item he saved from a shop's menu.
+export function getFavouriteItems(userId) {
+  return run(
+    supabase
+      .from('favourite_items')
+      .select('id, listing_id, provider_id, listings(id, title, price, image_url, available, provider_id), providers(name)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+  );
+}
+
+export async function toggleFavouriteItem({ userId, listingId, providerId }) {
+  const existing = await run(
+    supabase
+      .from('favourite_items')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('listing_id', listingId)
+      .maybeSingle(),
+  );
+  if (existing?.id) {
+    await run(supabase.from('favourite_items').delete().eq('id', existing.id));
+    return { saved: false };
+  }
+  await run(
+    supabase.from('favourite_items').insert({ user_id: userId, listing_id: listingId, provider_id: providerId }),
+  );
+  return { saved: true };
+}
+
+export async function isFavouriteItem(userId, listingId) {
+  const row = await run(
+    supabase
+      .from('favourite_items')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('listing_id', listingId)
+      .maybeSingle(),
+  );
+  return Boolean(row?.id);
+}
+
 export function getFavourites(userId) {
   return run(
     supabase
@@ -869,6 +923,11 @@ export async function toggleFavourite(userId, providerId) {
   }
   await run(supabase.from('favourites').insert({ user_id: userId, provider_id: providerId }));
   return { saved: true };
+}
+
+export async function removeFavourite(userId, providerId) {
+  await run(supabase.from('favourites').delete().eq('user_id', userId).eq('provider_id', providerId));
+  return { saved: false };
 }
 
 export function getAddresses(userId) {
