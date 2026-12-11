@@ -28,12 +28,12 @@ const TILES =
 
 const STYLE = `
 .flash-area-label{background:rgba(10,10,11,.82);border:1px solid #3a3a44;border-radius:8px;
-  color:#f7f7f8;font-family:Almarai,system-ui,sans-serif;font-size:11px;font-weight:700;
+  color:#f7f7f8;font-family:Rubik,system-ui,sans-serif;font-size:11px;font-weight:700;
   padding:2px 7px;box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
 .flash-area-label::before{display:none}
 .flash-area-ring{border-radius:999px}
 .flash-store-pin{display:flex;align-items:center;gap:4px;background:rgba(217,33,41,.92);
-  border:1px solid #ff8b90;border-radius:999px;color:#fff;font-family:Almarai,system-ui,sans-serif;
+  border:1px solid #ff8b90;border-radius:999px;color:#fff;font-family:Rubik,system-ui,sans-serif;
   font-size:10px;font-weight:700;padding:2px 7px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45)}
 .flash-store-pin b{font-weight:800}
 .flash-courier-pin{width:16px;height:16px;border-radius:999px;border:3px solid #0a0a0b;
@@ -46,7 +46,7 @@ const STYLE = `
 .flash-store-dot{width:9px;height:9px;border-radius:999px;background:#D92129;
   border:1.5px solid rgba(255,255,255,.55);box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .flash-cluster{background:rgba(253,189,3,.16);border:2px solid #fdbd03;color:#fdbd03;
-  font-family:Almarai,system-ui,sans-serif;font-weight:800;font-size:12px;border-radius:999px;
+  font-family:Rubik,system-ui,sans-serif;font-weight:800;font-size:12px;border-radius:999px;
   display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .leaflet-tooltip.flash-area-label{opacity:1!important}
 .flash-credit{background:rgba(10,10,11,.78);color:#c9c9d1;border:1px solid #3a3a44;border-radius:6px;padding:2px 6px;font-size:10px;direction:rtl}
@@ -319,7 +319,7 @@ export default function MapBoard({ data }) {
         });
       }
       marker.bindPopup(
-        `<div style="font-family:Almarai,system-ui,sans-serif;font-size:12px;line-height:1.8;min-width:180px">
+        `<div style="font-family:Rubik,system-ui,sans-serif;font-size:12px;line-height:1.8;min-width:180px">
            <b>${store.name}</b><br/>
            ${TYPE_LABEL[store.type] || ''}${store.address ? ' — ' + store.address : store.area ? ' — ' + store.area : ''}<br/>
            ${store.imported
