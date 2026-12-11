@@ -204,13 +204,24 @@ export default function MapBoard({ data }) {
           .bindTooltip(`${area.name} — حدود من OpenStreetMap`, { className: 'flash-area-label', direction: 'top' })
           .addTo(group);
       } else {
+        // An approximate position is drawn hollow and dashed, so it never reads
+        // like a surveyed boundary. The tooltip names the source it came from.
+        const approximate = String(area.geometry_source || '').startsWith('approximate');
         L.circleMarker([area.lat, area.lng], {
-          radius: 7,
+          radius: approximate ? 9 : 7,
           color: '#FDBD03',
-          weight: 1.5,
+          weight: approximate ? 1.2 : 1.5,
+          dashArray: approximate ? '4 4' : null,
           fillColor: '#FDBD03',
-          fillOpacity: 0.25,
-        }).addTo(group);
+          fillOpacity: approximate ? 0.06 : 0.25,
+        })
+          .bindTooltip(
+            approximate
+              ? `${area.name} — موقع تقريبي (${area.source_name || 'مصدر بحث'})`
+              : `${area.name} — نقطة من OpenStreetMap`,
+            { className: 'flash-area-label', direction: 'top' },
+          )
+          .addTo(group);
       }
       labels.push(area);
     }
@@ -227,7 +238,7 @@ export default function MapBoard({ data }) {
           interactive: false,
           icon: L.divIcon({
             className: '',
-            html: `<div class="flash-area-label">${area.name}</div>`,
+            html: `<div class="flash-area-label">${String(area.geometry_source || '').startsWith('approximate') ? '≈ ' : ''}${area.name}</div>`,
             iconSize: [0, 0],
             iconAnchor: [-10, 8],
           }),

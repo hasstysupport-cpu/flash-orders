@@ -17,6 +17,7 @@ const LINKS = [
   { href: '/promos', label: 'البانرات والعروض' },
   { href: '/notifications', label: 'الإشعارات' },
   { href: '/demo', label: 'وضع العرض' },
+  { href: '/reset', label: 'تصفير البيانات' },
 ];
 
 export default async function PanelLayout({ children }) {

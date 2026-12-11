@@ -1,5 +1,3 @@
-import { resetDemoData } from '@/app/actions/admin';
-import SubmitButton from '@/components/SubmitButton';
 import { Badge, Card, Stat } from '@/components/ui';
 import { botStatus, counts } from '@/lib/data';
 import { formatDateTime } from '@/lib/format';
@@ -51,12 +49,15 @@ export default async function DemoPage() {
           لو عايز ترجع الكتالوج كامل، شغّل <code className="rounded bg-paper px-1">node scripts/seed.mjs</code>.
         </p>
 
-        <form action={resetDemoData} className="mt-3">
-          <input type="hidden" name="scope" value="activity" />
-          <SubmitButton variant="danger" confirmText="هتمسح كل الطلبات والمشاوير. متأكد؟">
-            امسح بيانات التجربة
-          </SubmitButton>
-        </form>
+        <p className="mt-3 text-xs text-muted">
+          التصفير بقى في صفحة لوحده فيها معاينة للأرقام وخطوة تأكيد وسجل لكل عملية.
+        </p>
+        <a
+          href="/reset"
+          className="mt-3 inline-block rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300"
+        >
+          افتح صفحة تصفير البيانات
+        </a>
       </Card>
     </div>
   );

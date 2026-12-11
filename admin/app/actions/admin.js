@@ -125,30 +125,6 @@ export async function sendBroadcast(formData) {
 
 // --- demo ------------------------------------------------------------------
 
-export async function resetDemoData(formData) {
-  const scope = String(formData.get('scope') || 'activity');
-  const supabase = createAdminClient();
-
-  if (scope === 'activity') {
-    await supabase.from('order_items').delete().not('id', 'is', null);
-    await supabase.from('orders').delete().not('id', 'is', null);
-    await supabase.from('ride_offers').delete().not('id', 'is', null);
-    await supabase.from('rides').delete().not('id', 'is', null);
-    await supabase.from('service_requests').delete().not('id', 'is', null);
-  }
-
-  await supabase.from('bot_status').upsert(
-    { id: 1, heartbeat: new Date().toISOString(), info: { script: 'admin-reset', at: new Date().toISOString() } },
-    { onConflict: 'id' },
-  );
-
-  revalidatePath('/demo');
-  revalidatePath('/dashboard');
-  revalidatePath('/orders');
-  revalidatePath('/rides');
-  revalidatePath('/requests');
-}
-
 // --- promos (home banners and the offers tab) ------------------------------
 
 // The banner image lives in the public `promos` storage bucket; the row keeps
