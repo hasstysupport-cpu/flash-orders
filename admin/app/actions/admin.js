@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { broadcast } from '@/lib/push';
-import { createAdminClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 
 // --- providers -------------------------------------------------------------
 
@@ -319,4 +319,37 @@ export async function closeComplaint(formData) {
     .eq('id', id);
 
   revalidatePath('/complaints');
+}
+
+// --- password recovery -----------------------------------------------------
+
+// The panel issues a one-time code; the customer sets his own new password in
+// the app with it. The panel never sees or chooses a password, and every issue
+// and every use lands in admin_audit with the admin's id and the time.
+export async function issuePasswordReset(_previous, formData) {
+  const phone = String(formData.get('phone') || '').trim();
+  if (!phone) return { error: 'مفيش رقم' };
+
+  const session = await createClient();
+  const { data: signedIn } = await session.auth.getUser();
+  if (!signedIn?.user) return { error: 'الجلسة انتهت، سجّل دخول تاني' };
+
+  const { data: profile } = await session
+    .from('profiles')
+    .select('role')
+    .eq('id', signedIn.user.id)
+    .maybeSingle();
+  if (profile?.role !== 'admin') return { error: 'مش صلاحية مشرف' };
+
+  // Called on the admin's own session so the function's is_admin() check is the
+  // one that authorises it, not the service key.
+  const { data: code, error } = await session.rpc('admin_create_password_reset', { p_phone: phone });
+  if (error) {
+    const message = String(error.message || '');
+    if (message.includes('no account with that phone')) return { error: 'مفيش حساب بالرقم ده' };
+    return { error: 'مش عارفين نعمل الكود دلوقتي' };
+  }
+
+  revalidatePath('/users');
+  return { code, error: null };
 }

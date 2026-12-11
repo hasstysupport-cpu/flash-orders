@@ -1,3 +1,4 @@
+import ResetCodeButton from '@/components/ResetCodeButton';
 import { Badge, EmptyRow, Table } from '@/components/ui';
 import { listUsers } from '@/lib/data';
 import { formatDateTime } from '@/lib/format';
@@ -17,9 +18,9 @@ export default async function UsersPage() {
         </p>
       </div>
 
-      <Table head={['الاسم', 'الموبايل', 'الدور', 'نوع', 'تاريخ']}>
+      <Table head={['الاسم', 'الموبايل', 'الدور', 'نوع', 'تاريخ', 'استرجاع']}>
         {users.length === 0 ? (
-          <EmptyRow colSpan={5}>مفيش مستخدمين</EmptyRow>
+          <EmptyRow colSpan={6}>مفيش مستخدمين</EmptyRow>
         ) : (
           users.map((user) => (
             <tr key={user.id}>
@@ -34,6 +35,12 @@ export default async function UsersPage() {
               </td>
               <td className="text-xs text-muted">{user.is_bot ? 'بوت' : 'حقيقي'}</td>
               <td className="text-xs text-muted">{formatDateTime(user.created_at)}</td>
+              <td>
+                <ResetCodeButton
+                  phone={user.phone || ''}
+                  disabled={!user.phone || user.role === 'admin'}
+                />
+              </td>
             </tr>
           ))
         )}
