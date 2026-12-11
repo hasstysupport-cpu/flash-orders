@@ -553,12 +553,177 @@ function sellerPass() {
   note(alive() ? 'app alive on the seller dashboard' : 'app DIED on the seller dashboard');
 }
 
+
+// --- stage 1: the whole loop, one run -------------------------------------
+// Register a new account with an email, sign in with it, walk the order through
+// the shop and the courier, confirm it, rate it, and land on the receipt. Every
+// step is photographed, and the phone number is fresh each run so the sign-up is
+// a real sign-up and not a login.
+function signOut() {
+  if (tapText('حسابي', { label: 'account-tab', optional: true })) sleep(2200);
+  const out = tapText('تسجيل خروج', { label: 'sign-out', optional: true });
+  if (!out) note('sign-out row was not found on the account screen');
+  sleep(3000);
+}
+
+function stageOnePass() {
+  note('--- stage 1: full loop ---');
+  const stamp = String(Date.now()).slice(-6);
+  const phone = `0109${stamp}${stamp.slice(0, 2)}`.slice(0, 11);
+  const email = `stage1.${stamp}@flash.test`;
+  const password = 'Stage1@1234';
+  note(`registering ${phone} / ${email}`);
+
+  launchFresh();
+  shot('s1-00-login');
+
+  // 1. sign-up, from the link on the login screen
+  if (!tapId('go-register', { optional: true, label: 'go-register' })) {
+    note('the sign-up link was not tappable on the login screen');
+  }
+  sleep(2500);
+  shot('s1-01-register');
+  if (!waitForText('حساب جديد', 12000)) note('register screen never appeared');
+  typeInto(0, 'عميل اختبار');
+  typeInto(1, phone);
+  typeInto(2, email);
+  typeInto(3, password);
+  typeInto(4, password);
+  shot('s1-02-register-filled');
+  tapText('سجّل', { label: 'register-submit', optional: true });
+  const home = waitForText('الأكثر طلباً', 25000) || waitForText('مطاعم', 8000);
+  note(home ? 'signed up and landed on home' : 'sign-up did not land on home');
+  shot('s1-03-home-after-signup');
+
+  // 2. sign out, then back in with the same credentials
+  signOut();
+  shot('s1-04-signed-out');
+  signIn(phone, password, 's1-login');
+  note(waitForText('الأكثر طلباً', 25000) ? 'signed back in with the new account' : 'sign-in with the new account failed');
+  shot('s1-05-signed-in-again');
+
+  // 3. the recovery screen, as far as it honestly goes without a support code
+  signOut();
+  if (tapId('go-forgot', { optional: true, label: 'go-forgot' })) {
+    sleep(2500);
+    shot('s1-06-forgot-phone');
+    typeInto(0, phone);
+    tapText('التالي', { label: 'forgot-next', optional: true });
+    sleep(2200);
+    shot('s1-07-forgot-code');
+    note('recovery screen reached its code step');
+    back();
+  } else {
+    note('the forgot-password link was not tappable');
+  }
+  sleep(1500);
+
+  // 4. order something
+  signIn(phone, password, 's1-order');
+  waitForText('الأكثر طلباً', 25000);
+  sleep(2000);
+  if (tapText('الأكثر طلباً', { label: 'featured-shop', optional: true })) {
+    waitForText('أضف', 12000);
+    sleep(1500);
+    tapText('أضف', { label: 'add-item', optional: true });
+    sleep(1500);
+    tapText('كمّل الطلب', { label: 'to-cart', optional: true });
+    waitForText('السلة', 12000);
+    sleep(2000);
+    const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+    if (fields.length) typeInto(0, 'شارع الاختبار 12');
+    shot('s1-08-cart');
+    tapId('place-order', { optional: true, label: 'place-order' });
+    note(waitForText('طلبك وصل للمحل', 20000) ? 'order placed' : 'order was not placed');
+    sleep(2000);
+    shot('s1-09-order-placed');
+  } else {
+    note('no featured shop on the home screen');
+  }
+
+  // 5. the shop accepts and starts preparing
+  signOut();
+  signIn(SELLER_PHONE, SELLER_PASSWORD, 's1-seller');
+  sleep(5000);
+  deepLink('seller', 'seller');
+  waitForText('طلبات جديدة', 20000);
+  sleep(2000);
+  shot('s1-10-seller-order');
+  if (tapText('اقبل الطلب', { label: 'seller-accept', optional: true })) {
+    sleep(3000);
+    shot('s1-11-seller-accepted');
+    tapText('ابدأ التجهيز', { label: 'seller-preparing', optional: true });
+    sleep(3000);
+    shot('s1-12-seller-preparing');
+  } else {
+    note('the shop had no accept button: the order may not have reached it');
+  }
+
+  // 6. the courier takes it, picks it up and hands it over
+  signOut();
+  signIn(COURIER_PHONE, COURIER_PASSWORD, 's1-courier');
+  sleep(5000);
+  if (tapId('go-online', { optional: true, label: 'courier-online' })) sleep(3000);
+  shot('s1-13-courier-board');
+  if (tapId('take-order', { optional: true, label: 'courier-offer' })) {
+    sleep(3000);
+    shot('s1-14-courier-offer');
+    tapId('accept-order', { optional: true, label: 'courier-accept' });
+    sleep(3500);
+    shot('s1-15-courier-accepted');
+    tapId('pick-up', { optional: true, label: 'courier-pickup' });
+    sleep(3000);
+    shot('s1-16-courier-picked');
+    tapId('deliver-order', { optional: true, label: 'courier-deliver' });
+    sleep(3500);
+    shot('s1-17-courier-delivered');
+  } else {
+    note('no order on the courier board');
+  }
+
+  // 7. the customer confirms, rates, and gets the receipt
+  signOut();
+  signIn(phone, password, 's1-close');
+  waitForText('الأكثر طلباً', 25000);
+  sleep(1500);
+  if (tapText('طلباتي', { label: 'orders-tab', optional: true })) {
+    sleep(2500);
+    shot('s1-18-orders');
+    if (tapPattern(/طلب #|ج$/, { label: 'open-order', optional: true })) {
+      sleep(3000);
+      shot('s1-19-order');
+      adb(['shell', 'input', 'swipe', '160', '520', '160', '220', '300'], { allowFail: true });
+      sleep(1200);
+      tapText('أيوه وصل', { label: 'confirm-receipt', optional: true });
+      sleep(3000);
+      shot('s1-20-confirmed');
+      if (tapText('قيّم الطلب', { label: 'review-cta', optional: true })) {
+        sleep(2500);
+        typeInto(0, 'تجربة كاملة من التطبيق');
+        shot('s1-21-review');
+        tapText('ابعت', { label: 'review-submit', optional: true });
+        sleep(4000);
+        shot('s1-22-receipt');
+        note(waitForText('فاتورة', 12000) ? 'landed on the receipt after rating' : 'no receipt after the rating');
+        const share = tapText('شارك', { label: 'receipt-share', optional: true });
+        note(share ? 'share button is present on the receipt' : 'no share button on the receipt');
+      } else {
+        note('no review button after confirming');
+      }
+    }
+  }
+}
+
 try {
   installApk();
-  customerPass();
-  sellerPass();
-  courierPass();
-  closingCustomerPass();
+  if (process.env.STAGE === '1') {
+    stageOnePass();
+  } else {
+    customerPass();
+    sellerPass();
+    courierPass();
+    closingCustomerPass();
+  }
 } catch (error) {
   note(`drive threw: ${String(error && error.stack ? error.stack : error).slice(0, 600)}`);
 } finally {
