@@ -154,10 +154,6 @@ export function getMyOrders(customerId) {
   );
 }
 
-export function cancelOrder(id) {
-  return run(supabase.from('orders').update({ status: 'cancelled' }).eq('id', id).select().maybeSingle());
-}
-
 export function deliveryFeeForZone(zone) {
   return DELIVERY_FEES[zone] ?? DELIVERY_FEES[2];
 }

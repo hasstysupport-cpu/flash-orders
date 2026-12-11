@@ -8,11 +8,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Icon from '../components/Icon';
-import { Loading, Txt } from '../components/ui';
-import { getOrder, getOrderReview, submitReview, uploadReviewPhoto } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import { COLORS, RADIUS, SPACE } from '../lib/constants';
+import Icon from '../../components/Icon';
+import { Loading, Txt } from '../../components/ui';
+import { getOrder, getOrderReview, submitReview, uploadReviewPhoto } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 
 export default function ReviewScreen() {
   const { orderId } = useLocalSearchParams();

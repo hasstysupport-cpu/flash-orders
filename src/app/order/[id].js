@@ -33,7 +33,6 @@ export default function OrderScreen() {
   const [courier, setCourier] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [disputeReason, setDisputeReason] = useState('');
-  const [error, setError] = useState('');
   const [courierPoint, setCourierPoint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
