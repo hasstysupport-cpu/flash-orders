@@ -303,6 +303,11 @@ export default function CourierDashboard() {
               <Txt size={12} color={COLORS.muted} align="center" style={{ marginTop: 6 }}>
                 ابدأ الشغل علشان نعرف مكانك
               </Txt>
+              <Pressable onPress={goOnline} disabled={busy} testID="go-online-empty" style={styles.startBig}>
+                <Txt size={13} weight="bold" color={COLORS.bg}>
+                  ابدأ الشغل
+                </Txt>
+              </Pressable>
             </View>
           )}
         </View>
@@ -420,6 +425,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.mapBg,
   },
   map: { width: '100%', height: '100%' },
+  startBig: {
+    marginTop: SPACE.md,
+    backgroundColor: COLORS.orange,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: 12,
+  },
   mapEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACE.sm },
   orderCard: {

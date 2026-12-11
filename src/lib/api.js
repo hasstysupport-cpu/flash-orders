@@ -147,7 +147,7 @@ export function getMyOrders(customerId) {
   return run(
     supabase
       .from('orders')
-      .select('id, status, total, created_at, providers!orders_provider_id_fkey(name)')
+      .select('id, status, total, created_at, providers!orders_provider_id_fkey(name), order_items(title, qty)')
       .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .limit(30),

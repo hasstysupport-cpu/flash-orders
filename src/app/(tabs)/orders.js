@@ -104,6 +104,12 @@ export default function MyOrdersScreen() {
                 </Txt>
               </View>
             </View>
+            <Txt size={12} color={COLORS.muted} numberOfLines={1} style={{ marginTop: 4 }}>
+              {(row.order_items || []).map((item) => `${item.qty} ${item.title}`).join('، ') || '—'}
+            </Txt>
+            <Txt size={10} color={COLORS.faint} style={{ marginTop: 2 }}>
+              طلب #{String(row.id).slice(0, 6).toUpperCase()}
+            </Txt>
             <View style={styles.cardBottom}>
               <Txt size={12} color={COLORS.muted}>
                 {formatDateTime(row.created_at)}
