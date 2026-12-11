@@ -18,7 +18,7 @@ import { formatDateTime } from '../../lib/format';
 
 const LINE = {
   placed: 'طلبك وصل للمحل، ومستني يقبله',
-  accepted: 'المحل قبل الطلب وبيبدأ يجهزه',
+  accepted: 'المحل استلم طلبك وبيجهزه',
   preparing: 'بيتجهز دلوقتي',
   on_the_way: 'الطلب في الطريق إليك',
   delivered: 'الطلب وصل. بالهنا والشفا',

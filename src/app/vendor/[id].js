@@ -130,7 +130,7 @@ export default function VendorScreen() {
             {shop.type === 'restaurant' ? 'المنيو' : 'اللي متاح'}
           </Txt>
           <Txt size={12} color={COLORS.muted}>
-            {items.length} حاجة
+            {items.length} صنف
           </Txt>
         </View>
 

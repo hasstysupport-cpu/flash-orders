@@ -187,7 +187,7 @@ export default function CartScreen() {
         <View style={styles.card}>
           <View style={styles.sumRow}>
             <Txt size={13} color={COLORS.muted}>
-              المجموع الفرعي
+              قيمة الطلب
             </Txt>
             <Txt size={13} weight="semi">
               {cart.subtotal} ج
@@ -195,7 +195,7 @@ export default function CartScreen() {
           </View>
           <View style={[styles.sumRow, { marginTop: SPACE.sm }]}>
             <Txt size={13} color={COLORS.muted}>
-              توصيل (بيحدده المحل)
+              التوصيل
             </Txt>
             <Txt size={13} weight="semi">
               {cart.deliveryFee} ج
@@ -226,7 +226,7 @@ export default function CartScreen() {
           <View style={styles.cashRow}>
             <Icon name="cash-outline" size={15} color={COLORS.ok} />
             <Txt size={12} color={COLORS.ok}>
-              الدفع كاش للطيار وقت التسليم
+              هتدفع كاش للطيار لما يوصلك
             </Txt>
           </View>
         </View>

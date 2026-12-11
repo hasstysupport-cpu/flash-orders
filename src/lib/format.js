@@ -49,10 +49,14 @@ function pad(value) {
   return String(value).padStart(2, '0');
 }
 
+// Arabic reading order: 8:30 م, not 20:30.
 export function formatTime(iso) {
   if (!iso) return '';
   const date = new Date(iso);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const hours = date.getHours();
+  const suffix = hours < 12 ? 'ص' : 'م';
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  return `${hour12}:${pad(date.getMinutes())} ${suffix}`;
 }
 
 export function formatDate(iso) {

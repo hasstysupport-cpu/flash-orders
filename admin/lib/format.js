@@ -26,7 +26,7 @@ export const PROVIDER_STATUS = {
 
 export const ORDER_STATUS = {
   placed: 'تم الطلب',
-  accepted: 'اتقبل',
+  accepted: 'المحل وافق',
   preparing: 'بيتجهز',
   on_the_way: 'في الطريق',
   delivered: 'وصل',
@@ -35,7 +35,7 @@ export const ORDER_STATUS = {
 
 export const RIDE_STATUS = {
   requested: 'مطلوب',
-  accepted: 'اتقبل',
+  accepted: 'المحل وافق',
   arriving: 'واصل',
   started: 'بدأ',
   completed: 'خلص',
@@ -44,7 +44,7 @@ export const RIDE_STATUS = {
 
 export const REQUEST_STATUS = {
   sent: 'اتبعت',
-  accepted: 'اتقبل',
+  accepted: 'المحل وافق',
   in_progress: 'شغال',
   done: 'خلص',
   cancelled: 'اتلغى',

@@ -490,6 +490,11 @@ function closingCustomerPass() {
     if (tapPattern(/ديسمبر|يناير|نوفمبر/, { label: 'open-order-row', optional: true })) {
       sleep(3000);
       shot('52-order-screen');
+      // The review button sits under the timeline, so the screen has to be
+      // scrolled before it can be tapped.
+      adb(['shell', 'input', 'swipe', '160', '520', '160', '220', '300'], { allowFail: true });
+      sleep(1200);
+      shot('52b-order-scrolled');
       const confirmed = tapText('أيوه وصل', { label: 'confirm-receipt', optional: true });
       note(confirmed ? 'confirm-receipt tap changed the screen' : 'no confirm prompt on the order screen');
       sleep(3000);

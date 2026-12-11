@@ -1,4 +1,4 @@
-// التسجيل كطيار توصيل — a courier signs himself up, picks his vehicle, and
+// التسجيل كطيار دليفري — a courier signs himself up, picks his vehicle, and
 // waits for the admin to approve him. Until then the board is empty, because the
 // policies only let an approved courier see unclaimed orders.
 
@@ -101,7 +101,7 @@ export default function CourierJoin() {
         </Pressable>
         <View style={{ flex: 1, alignItems: 'flex-end' }}>
           <Txt size={19} weight="bold">
-            سجّل طيار توصيل
+            سجّل طيار دليفري
           </Txt>
           <Txt size={12} color={COLORS.muted}>
             استلم طلبات المحلات في فوه

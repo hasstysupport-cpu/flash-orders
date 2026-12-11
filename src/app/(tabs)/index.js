@@ -76,7 +76,7 @@ export default function HomeScreen() {
         <View style={styles.addressRow}>
           <View style={styles.addressText}>
             <Txt size={11} color={COLORS.muted}>
-              التوصيل إلى
+              هنوصّل فين؟
             </Txt>
             <View style={styles.addressValue}>
               <Icon name="location-sharp" size={13} color={COLORS.orange} />
@@ -156,7 +156,7 @@ export default function HomeScreen() {
               العروض والأكواد
             </Txt>
             <Txt size={11} color={COLORS.muted}>
-              خصومات شغالة دلوقتي وكود الخصم بتاعك
+              خصومات شغالة دلوقتي وكودك
             </Txt>
           </View>
           <Icon name="chevron-back" size={16} color={COLORS.orange} />
@@ -189,7 +189,7 @@ export default function HomeScreen() {
                 <View style={styles.promoBadge}>
                   <Icon name="flame" size={11} color={COLORS.bg} />
                   <Txt size={10} weight="bold" color={COLORS.bg}>
-                    الأكثر طلباً
+                    الأكثر طلبًا
                   </Txt>
                 </View>
                 <View style={styles.promoBody}>
@@ -217,7 +217,7 @@ export default function HomeScreen() {
             </Txt>
           </View>
           <Txt size={11} color={COLORS.muted}>
-            {loading ? 'بنجهّز...' : `${open.length} فاتح من ${rows.length}`}
+            {loading ? 'بنجهّز...' : `${open.length} من ${rows.length} فاتحين دلوقتي`}
           </Txt>
         </View>
 
@@ -282,7 +282,7 @@ export default function HomeScreen() {
               عندك موتوسيكل أو عربية؟
             </Txt>
             <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
-              سجّل طيار توصيل واختار الطلبات اللي تناسبك
+              سجّل طيار دليفري واختار الطلبات اللي تناسبك
             </Txt>
           </View>
           <Icon name="chevron-back" size={18} color={COLORS.orange} />

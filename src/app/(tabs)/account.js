@@ -94,7 +94,7 @@ export default function AccountScreen() {
                   ? shop.status === 'approved'
                     ? 'شغال، استلم طلبات'
                     : 'متجرك مستني موافقة الإدارة'
-                  : 'بِع منتجك أو خدمتك، واختار عمولة أو اشتراك'
+                  : 'بيع حاجتك أو خدمتك، واختار عمولة أو اشتراك'
               }
               tone="accent"
               onPress={() => router.push(shop && shop.type !== 'driver' ? '/seller' : '/seller/join')}
@@ -102,7 +102,7 @@ export default function AccountScreen() {
             <View style={styles.divider} />
             <LinkRow
               icon="bicycle-outline"
-              label={isCourier ? 'شغل التوصيل' : 'سجّل طيار توصيل'}
+              label={isCourier ? 'شغل التوصيل' : 'سجّل طيار دليفري'}
               hint={isCourier ? 'الطلبات المتاحة وحسابك اليوم' : 'وصّل طلبات واكسب على كل طلب'}
               tone="accent"
               onPress={() => router.push(isCourier ? '/courier' : '/courier/join')}
@@ -145,7 +145,7 @@ export default function AccountScreen() {
             <LinkRow
               icon="call"
               label="الدعم والمشاكل"
-              hint="افتح تذكرة ورد علينا من هنا"
+              hint="ابعتلنا مشكلتك وهنرد عليك من هنا"
               onPress={() => router.push('/support')}
             />
             <View style={styles.divider} />

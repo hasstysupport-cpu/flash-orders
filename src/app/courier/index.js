@@ -174,7 +174,7 @@ export default function CourierDashboard() {
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <View style={{ flex: 1 }}>
           <Txt size={12} color={COLORS.muted}>
-            طيار توصيل
+            طيار دليفري
           </Txt>
           <Txt size={19} weight="bold">
             {courier?.name || ''}

@@ -86,7 +86,7 @@ async function loadMaps() {
 const TYPE_LABEL = { restaurant: 'مطعم', shop: 'محل', craftsman: 'حرفي', teacher: 'مدرس' };
 const STATUS_LABEL = {
   placed: 'طلب جديد',
-  accepted: 'اتقبل',
+  accepted: 'المحل وافق',
   preparing: 'بيتجهز',
   on_the_way: 'في الطريق',
 };

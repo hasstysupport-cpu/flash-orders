@@ -146,7 +146,7 @@ export default function ComplaintsScreen() {
 
       <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl * 2, gap: SPACE.md }}>
         <Txt size={12} color={COLORS.muted}>
-          قولنا إيه اللي حصل بالظبط. الشكوى بتروح لفريق فلاش كتذكرة، ومش محتاجة رد منك — بنصلحها ونعلّم حالتها هنا.
+          قولنا إيه اللي حصل. شكوتك بتروح لفريق فلاش، ومش محتاجين رد منك – بنحلها ونعلمك هنا.
         </Txt>
 
         <View style={styles.card}>

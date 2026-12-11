@@ -61,7 +61,7 @@ export const DELIVERY_FEES = { 1: 8, 2: 12, 3: 18 };
 
 export const ORDER_STEPS = [
   { status: 'placed', label: 'تم الطلب' },
-  { status: 'accepted', label: 'اتقبل' },
+  { status: 'accepted', label: 'المحل وافق' },
   { status: 'preparing', label: 'بيتجهز' },
   { status: 'on_the_way', label: 'في الطريق' },
   { status: 'delivered', label: 'وصل' },
@@ -69,7 +69,7 @@ export const ORDER_STEPS = [
 
 export const ORDER_STATUS_LABEL = {
   placed: 'تم الطلب',
-  accepted: 'اتقبل',
+  accepted: 'المحل وافق',
   preparing: 'بيتجهز',
   on_the_way: 'في الطريق',
   delivered: 'وصل',
@@ -78,7 +78,7 @@ export const ORDER_STATUS_LABEL = {
 
 export const REQUEST_STATUS_LABEL = {
   sent: 'اتبعت',
-  accepted: 'اتقبل',
+  accepted: 'المحل وافق',
   in_progress: 'شغال',
   done: 'خلص',
   cancelled: 'اتلغى',
@@ -89,7 +89,7 @@ export const PROVIDER_TYPE_LABEL = {
   restaurant: 'مطعم',
   craftsman: 'حرفي',
   teacher: 'مدرس',
-  driver: 'طيار توصيل',
+  driver: 'طيار دليفري',
 };
 
 export const STAGES = ['ابتدائي', 'إعدادي', 'ثانوي'];
