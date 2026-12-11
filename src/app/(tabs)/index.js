@@ -7,7 +7,7 @@
 // delivery fee, minimum order, and whether it is open. Nothing on this screen
 // is invented: no estimate we do not have, no discount we did not agree.
 
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,7 @@ import { useWindowDimensions } from 'react-native';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Stars, Txt } from '../../components/ui';
-import { getAddresses, getProviders, getShopEta, unreadNotifications } from '../../lib/api';
+import { getActivePromos, getAddresses, getProviders, getShopEta, unreadNotifications } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE, VERTICALS } from '../../lib/constants';
 
@@ -75,20 +75,37 @@ export default function HomeScreen() {
   // writes on every order change, so the bell is never a guess.
   // The address under the header is the customer's saved address, not a fixed
   // string: the cart sends the order to this same place.
-  useEffect(() => {
+  // Re-read on every focus: the address screen saves a row and comes straight
+  // back here, and the header has to show the new one without a restart.
+  const loadAddress = useCallback(async () => {
     if (!profile?.id) return;
+    try {
+      const rows = await getAddresses(profile.id);
+      const fallback = (rows || []).find((row) => row.is_default) || (rows || [])[0] || null;
+      setDefaultAddress(fallback);
+    } catch {
+      setDefaultAddress(null);
+    }
+  }, [profile?.id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAddress();
+    }, [loadAddress]),
+  );
+
+  // The offers strip: one line, from the promos the admin published. Hidden
+  // when there is nothing live, so it never takes space for nothing.
+  const [promos, setPromos] = useState([]);
+  useEffect(() => {
     let alive = true;
-    getAddresses(profile.id)
-      .then((rows) => {
-        if (!alive) return;
-        const fallback = (rows || []).find((row) => row.is_default) || (rows || [])[0] || null;
-        setDefaultAddress(fallback);
-      })
+    getActivePromos()
+      .then((rows) => alive && setPromos(rows || []))
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [profile?.id]);
+  }, []);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -121,7 +138,17 @@ export default function HomeScreen() {
     <View style={styles.root}>
       <View style={[styles.topBar, { paddingTop: insets.top + SPACE.sm }]}>
         <View style={styles.addressRow}>
-          <View style={styles.addressText}>
+          <Pressable
+            onPress={() => router.push('/addresses')}
+            style={styles.locationButton}
+            hitSlop={8}
+            testID="open-addresses"
+            accessibilityRole="button"
+            accessibilityLabel="عنوان التوصيل"
+          >
+            <Icon name="location-sharp" size={18} color={COLORS.bg} />
+          </Pressable>
+          <Pressable style={styles.addressText} onPress={() => router.push('/addresses')}>
             <Txt size={11} color={COLORS.muted}>
               هنوصّل فين؟
             </Txt>
@@ -132,14 +159,7 @@ export default function HomeScreen() {
               </Txt>
               <Icon name="chevron-down" size={13} color={COLORS.muted} />
             </View>
-            {cheapestFee !== null || eta ? (
-              <Txt size={10} color={COLORS.muted} numberOfLines={1}>
-                {eta ? `${eta.min}–${eta.max} دقيقة` : ''}
-                {eta && cheapestFee !== null ? ' • ' : ''}
-                {cheapestFee !== null ? `رسوم من ${cheapestFee} ج` : ''}
-              </Txt>
-            ) : null}
-          </View>
+          </Pressable>
           <Pressable
             onPress={() => router.push('/notifications')}
             style={styles.bell}
@@ -174,6 +194,42 @@ export default function HomeScreen() {
             returnKeyType="search"
           />
         </View>
+
+        {/* Its own row, with its own height. Inside the address block this line
+            was clipped by the search field on a small screen. */}
+        {cheapestFee !== null || eta ? (
+          <View style={styles.deliveryRow}>
+            {eta ? (
+              <Txt size={11} color={COLORS.muted}>
+                {`${eta.min}–${eta.max} دقيقة`}
+              </Txt>
+            ) : null}
+            {eta && cheapestFee !== null ? <View style={styles.deliveryDot} /> : null}
+            {cheapestFee !== null ? (
+              <Txt size={11} color={COLORS.muted}>
+                {`رسوم التوصيل من ${cheapestFee} ج`}
+              </Txt>
+            ) : null}
+          </View>
+        ) : null}
+
+        {promos.length ? (
+          <Pressable
+            onPress={() => router.push('/offers')}
+            style={styles.offersStrip}
+            testID="open-offers"
+            accessibilityRole="button"
+            accessibilityLabel="العروض والاكواد"
+          >
+            <Icon name="pricetag" size={13} color={COLORS.orange} />
+            <Txt size={11.5} weight="semi" color={COLORS.ink} numberOfLines={1} style={{ flex: 1 }}>
+              {promos[0]?.title || 'عروض شغالة دلوقتي'}
+            </Txt>
+            <Txt size={10.5} color={COLORS.muted}>
+              {promos.length > 1 ? `+${promos.length - 1}` : 'شوف'}
+            </Txt>
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
@@ -384,6 +440,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  locationButton: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offersStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
+  deliveryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+    paddingTop: 2,
+    paddingBottom: 2,
+  },
+  deliveryDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: COLORS.faint },
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',

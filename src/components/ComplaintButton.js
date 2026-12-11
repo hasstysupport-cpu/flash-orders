@@ -34,7 +34,9 @@ export default function ComplaintButton({ bottom = 86 }) {
 const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
-    left: 14,
+    // Opposite side from the row chevrons and clear of the top bar: on his
+    // phone the button was sitting over a card's chevron.
+    right: 14,
     width: 44,
     height: 44,
     borderRadius: RADIUS.pill,
