@@ -37,6 +37,8 @@ const STYLE = `
 .flash-store-pin b{font-weight:800}
 .flash-courier-pin{width:16px;height:16px;border-radius:999px;border:3px solid #0a0a0b;
   box-shadow:0 0 0 2px rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.5)}
+.flash-store-candidate{background:rgba(10,10,11,.85);border:1px dashed #FDBD03;color:#FDBD03}
+.flash-store-candidate-dot{background:transparent;border:1.5px dashed #FDBD03}
 .flash-store-dot{width:9px;height:9px;border-radius:999px;background:#D92129;
   border:1.5px solid rgba(255,255,255,.55);box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .flash-cluster{background:rgba(253,189,3,.16);border:2px solid #fdbd03;color:#fdbd03;
@@ -110,7 +112,7 @@ export default function MapBoard({ data }) {
   const storesByArea = useMemo(() => {
     const groups = new Map();
     for (const store of data.stores) {
-      const key = store.area || 'من غير منطقة';
+      const key = store.area || store.address || 'من غير عنوان في البيانات';
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(store);
     }
@@ -126,7 +128,7 @@ export default function MapBoard({ data }) {
 
         const map = L.map(mapBox.current, { zoomControl: true, attributionControl: true }).setView(
           [data.centre.lat, data.centre.lng],
-          12,
+          13,
         );
 
         L.tileLayer(TILES, {
@@ -174,6 +176,9 @@ export default function MapBoard({ data }) {
         className: 'flash-area-ring',
       }).addTo(group);
 
+      const showLabel = area.verified ? true : zoom >= 14;
+      if (!showLabel) continue;
+
       L.marker([area.lat, area.lng], {
         interactive: false,
         icon: L.divIcon({
@@ -187,7 +192,7 @@ export default function MapBoard({ data }) {
 
     if (showAreas) group.addTo(map);
     areaLayer.current = group;
-  }, [ready, data.areas, showAreas]);
+  }, [ready, data.areas, showAreas, zoom]);
 
   // Stores: clustered pills that carry the store's own name.
   useEffect(() => {
@@ -197,7 +202,7 @@ export default function MapBoard({ data }) {
 
     if (storeLayer.current) storeLayer.current.remove();
 
-    const named = zoom >= 14;
+    const named = zoom >= 15;
     const group = L.markerClusterGroup({
       maxClusterRadius: 56,
       iconCreateFunction: (cluster) =>
@@ -211,21 +216,28 @@ export default function MapBoard({ data }) {
     });
 
     for (const store of stores) {
+      // A candidate place keeps its name in the popup and in the side list, not
+      // on the map: 111 unconfirmed names laid over the town is noise, and a
+      // name on the map reads as a confirmed shop.
+      const showName = store.verified && named;
       const marker = L.marker([store.lat, store.lng], {
         icon: L.divIcon({
           className: '',
-          html: named
-            ? `<div class="flash-store-pin"><b>${TYPE_LABEL[store.type] || 'متجر'}</b> ${store.name}</div>`
-            : `<div class="flash-store-dot"></div>`,
+          html: showName
+            ? `<div class="${store.verified ? 'flash-store-pin' : 'flash-store-pin flash-store-candidate'}"><b>${TYPE_LABEL[store.type] || 'متجر'}</b> ${store.name}</div>`
+            : `<div class="${store.verified ? 'flash-store-dot' : 'flash-store-dot flash-store-candidate-dot'}"></div>`,
           iconSize: [0, 0],
-          iconAnchor: named ? [0, 12] : [5, 5],
+          iconAnchor: showName ? [0, 12] : [5, 5],
         }),
         title: store.name,
       });
       marker.bindPopup(
-        `<div style="font-family:Almarai,system-ui,sans-serif;font-size:12px;line-height:1.7">
-           <b>${store.name}</b><br/>${TYPE_LABEL[store.type] || ''} — ${store.area || 'من غير منطقة'}<br/>
-           الحالة: ${store.status === 'approved' ? 'معتمد' : store.status}
+        `<div style="font-family:Almarai,system-ui,sans-serif;font-size:12px;line-height:1.8;min-width:180px">
+           <b>${store.name}</b><br/>
+           ${TYPE_LABEL[store.type] || ''}${store.address ? ' — ' + store.address : store.area ? ' — ' + store.area : ''}<br/>
+           ${store.imported
+             ? 'مرشح من بيانات البحث — ' + (store.confidence === 'confirmed' ? 'مصدر مؤكد' : 'مصدر واحد') + '<br/>مش متحقق منه ومش مفتوح للطلبات'
+             : 'معتمد عندنا — ' + (store.status === 'approved' ? 'مفتوح' : store.status)}
          </div>`,
       );
       group.addLayer(marker);
@@ -306,6 +318,9 @@ export default function MapBoard({ data }) {
             </li>
             <li className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> متجر أو حرفي
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border border-dashed border-accent" /> مرشح غير موثّق
             </li>
             <li className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full border border-accent" /> منطقة

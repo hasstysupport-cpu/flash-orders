@@ -332,8 +332,8 @@ export async function mapData() {
   const [couriers, locations, providers, areas, orders] = await Promise.all([
     supabase.from('providers').select('id, name, status, phone, type').eq('type', 'driver').limit(300),
     supabase.from('driver_locations').select('driver_id, lat, lng, is_online, updated_at').limit(500),
-    supabase.from('providers').select('id, name, type, status, areas(name, lat, lng)').neq('type', 'driver').limit(400),
-    supabase.from('areas').select('id, name, zone, lat, lng').limit(100),
+    supabase.from('providers').select('id, name, type, status, lat, lng, confidence, verified, coord_precision, address_text, imported_at, areas(name, lat, lng)').neq('type', 'driver').limit(600),
+    supabase.from('areas').select('id, name, zone, lat, lng, verified, confidence, kind').limit(200),
     supabase
       .from('orders')
       .select('id, status, total, created_at, courier_id, providers!orders_provider_id_fkey(name), areas(name)')
@@ -371,8 +371,15 @@ export async function mapData() {
       name: row.name,
       type: row.type,
       status: row.status,
-      lat: row.areas?.lat ?? null,
-      lng: row.areas?.lng ?? null,
+      // A place's own point when the data has one; otherwise the centre of its
+      // area, and the row says which of the two it is.
+      lat: row.lat ?? row.areas?.lat ?? null,
+      lng: row.lng ?? row.areas?.lng ?? null,
+      point: row.lat && row.lng ? 'own' : row.areas ? 'area_centre' : 'none',
+      confidence: row.confidence ?? null,
+      verified: Boolean(row.verified),
+      imported: Boolean(row.imported_at),
+      address: row.address_text ?? null,
       area: row.areas?.name ?? null,
     })),
     areas: areas.data || [],
