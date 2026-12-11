@@ -96,6 +96,8 @@ export const STAGES = ['ابتدائي', 'إعدادي', 'ثانوي'];
 
 export const EGYPT_PHONE = /^01[0125]\d{8}$/;
 export const MIN_PASSWORD = 6;
+// Deliberately loose: reject only things that are clearly not an address.
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 
 export const phoneToEmail = (phone) => `${phone}@minbaity.app`;
 

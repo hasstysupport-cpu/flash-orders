@@ -131,17 +131,24 @@ export default function LoginScreen() {
               style={{ marginTop: SPACE.sm }}
             />
 
+            {/* These were <Link asChild> wrapping a <Txt>: the text swallowed the
+                press and both links did nothing. A Pressable is the thing that
+                actually receives the tap. */}
             <View style={{ marginTop: SPACE.lg, alignItems: 'center', gap: SPACE.md }}>
-              <Link href={`/register?role=${role}`} asChild>
+              <Pressable
+                onPress={() => router.push(`/register?role=${role}`)}
+                testID="go-register"
+                hitSlop={10}
+              >
                 <Txt size={14} weight="semi" color={COLORS.orange}>
                   معندكش حساب؟ سجّل
                 </Txt>
-              </Link>
-              <Link href="/forgot" asChild>
+              </Pressable>
+              <Pressable onPress={() => router.push('/forgot')} testID="go-forgot" hitSlop={10}>
                 <Txt size={13} color={COLORS.muted}>
                   نسيت الباسورد؟
                 </Txt>
-              </Link>
+              </Pressable>
             </View>
           </View>
 
