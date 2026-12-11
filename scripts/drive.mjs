@@ -18,6 +18,8 @@ const PHONE = '01000000001';
 const PASSWORD = 'Demo@1234';
 const COURIER_PHONE = '01000000003';
 const COURIER_PASSWORD = 'Driver@1234';
+const SELLER_PHONE = '01000000002';
+const SELLER_PASSWORD = 'Demo@1234';
 
 mkdirSync(OUT, { recursive: true });
 
@@ -333,10 +335,39 @@ function courierPass() {
     sleep(9000);
     shot('22-courier-online');
   }
+
+  // The order the customer pass placed is on the board: take it, then mark it
+  // picked up. That is the whole courier loop in two taps.
+  if (waitForText('طلبات متاحة', 10000) || waitForText('استلم الطلب', 6000)) {
+    if (tapText('استلم الطلب', { label: 'take-order', optional: true })) {
+      sleep(3000);
+      shot('23-courier-taken');
+      if (tapText('استلمت من المحل', { label: 'picked-up', optional: true })) {
+        sleep(3000);
+        shot('24-courier-picked');
+      }
+    } else {
+      note('no unclaimed order on the board for the courier to take');
+    }
+  }
+}
+
+function sellerPass() {
+  note('--- seller pass ---');
+  launchFresh();
+  signIn(SELLER_PHONE, SELLER_PASSWORD, '30');
+  sleep(6000);
+  deepLink('seller', 'seller');
+  const up = waitForText('طلبات جديدة', 20000) || waitForText('اللي عندي', 8000);
+  note(up ? 'seller dashboard is up' : 'seller dashboard never appeared');
+  sleep(2500);
+  shot('31-seller-dashboard');
+  note(alive() ? 'app alive on the seller dashboard' : 'app DIED on the seller dashboard');
 }
 
 try {
   customerPass();
+  sellerPass();
   courierPass();
 } catch (error) {
   note(`drive threw: ${String(error && error.stack ? error.stack : error).slice(0, 600)}`);
