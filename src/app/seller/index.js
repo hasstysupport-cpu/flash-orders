@@ -267,7 +267,9 @@ export default function SellerDashboard() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl, gap: SPACE.md }}
+        /* Extra room at the bottom: the floating complaint button sits over
+           the last card on a small screen and was covering the cash notice. */
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 140, gap: SPACE.md }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
