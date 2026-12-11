@@ -78,6 +78,7 @@ function parseNodes(xml) {
       text: attr('text'),
       desc: attr('content-desc'),
       cls: attr('class'),
+      res: attr('resource-id'),
       clickable: attr('clickable') === 'true',
       x: Math.round((x1 + x2) / 2),
       y: Math.round((y1 + y2) / 2),
@@ -161,6 +162,25 @@ function target(substring) {
   );
   holders.sort((a, b) => a.area - b.area);
   return holders[0] || label;
+}
+
+// Tap by testID: React Native puts it in resource-id, which survives the dump
+// even when the label is drawn inside a Pressable the dump marks unclickable.
+function tapId(id, { optional = false, label = null } = {}) {
+  const until = Date.now() + 12000;
+  while (Date.now() < until) {
+    const node = uiNodes().find((row) => (row.res || '').includes(id));
+    if (node) {
+      adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+      sleep(1600);
+      note(`tapped #${id} at ${node.x},${node.y}`);
+      return true;
+    }
+    sleep(800);
+  }
+  note(`no node with resource-id ${id}`);
+  if (!optional) throw new Error(`missing #${id} (${label || ''})`);
+  return false;
 }
 
 function tapText(substring, { optional = false, label = null } = {}) {
@@ -308,7 +328,13 @@ function customerPass() {
       const addressField = uiNodes().filter((node) => node.cls.includes('EditText'));
       if (addressField.length) typeInto(0, 'شارع الجمهورية، عمارة 12، الدور التاني');
       sleep(800);
-      tapText('أكّد الطلب', { label: 'place-order', optional: true });
+      const beforeConfirm = screenSignature();
+      tapId('place-order', { optional: true, label: 'place-order' });
+      sleep(2500);
+      if (screenSignature() === beforeConfirm) {
+        note('confirm tap left the cart unchanged; last logcat lines follow');
+        note(adb(['logcat', '-d', '-t', '40', '-v', 'brief'], { allowFail: true }).slice(-1200));
+      }
       waitForText('طلبك وصل للمحل', 20000) || waitForText('الطلب', 8000);
       sleep(3000);
       shot('15-order');

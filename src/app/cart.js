@@ -34,7 +34,8 @@ export default function CartScreen() {
   const load = useCallback(async () => {
     if (!cart.shop?.id) return;
     try {
-      const shop = await getProvider(cart.shop.id);
+      const detail = await getProvider(cart.shop.id);
+      const shop = detail?.provider;
       setAreaId(shop?.area_id ?? null);
       setMinOrder(Number(shop?.min_order ?? 0));
     } catch {
@@ -49,7 +50,16 @@ export default function CartScreen() {
   const short = cart.subtotal > 0 && cart.subtotal < minOrder;
 
   const place = async () => {
-    if (!profile?.id || cart.items.length === 0 || sending) return;
+    // A silent return here is what made the button look dead on the device.
+    if (sending) return;
+    if (cart.items.length === 0) {
+      setError('السلة فاضية');
+      return;
+    }
+    if (!profile?.id) {
+      setError('محتاجين تكون مسجّل دخول تاني علشان نبعت الطلب');
+      return;
+    }
     setSending(true);
     setError('');
     try {
@@ -111,7 +121,10 @@ export default function CartScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 190, gap: SPACE.md }}>
+      <ScrollView
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 190, gap: SPACE.md }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.card}>
           {cart.items.map((row, index) => (
             <View key={row.listingId}>
@@ -224,6 +237,9 @@ export default function CartScreen() {
         <Pressable
           onPress={place}
           disabled={sending || short}
+          accessibilityRole="button"
+          accessibilityLabel="تأكيد الطلب"
+          testID="place-order"
           style={[styles.primary, (sending || short) && { opacity: 0.5 }]}
         >
           <Txt size={15} weight="bold" color={COLORS.bg}>

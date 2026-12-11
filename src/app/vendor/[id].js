@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Loading, Stars, Txt } from '../../components/ui';
-import { getProvider, getProviderListings } from '../../lib/api';
+import { getProvider } from '../../lib/api';
 import { useCart } from '../../lib/cart';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 
@@ -28,9 +28,11 @@ export default function VendorScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [provider, listings] = await Promise.all([getProvider(id), getProviderListings(id)]);
-      setShop(provider || null);
-      setItems((listings || []).filter((row) => row.available));
+      // getProvider returns { provider, listings, reviews }; reading it as a bare
+      // shop row left the header blank and printed 0.0 / مقفول / 0 ج.
+      const detail = await getProvider(id);
+      setShop(detail.provider || null);
+      setItems((detail.listings || []).filter((row) => row.available));
     } catch (caught) {
       setError(caught.message);
     } finally {
