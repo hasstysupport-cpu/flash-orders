@@ -11,7 +11,7 @@ import { COLORS, RADIUS, SPACE } from '../lib/constants';
 import Icon from './Icon';
 import { Txt } from './ui';
 
-export default function AppDrawer({ open, onClose }) {
+export default function AppDrawer({ open, onClose, items: givenItems }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile, signOut } = useAuth();
@@ -21,12 +21,15 @@ export default function AppDrawer({ open, onClose }) {
     router.push(path);
   };
 
-  const items = [
-    { label: 'الحساب', icon: 'person-outline', path: '/account' },
-    { label: 'عناوين التوصيل', icon: 'location-outline', path: '/addresses' },
-    { label: 'الدعم والشكاوى', icon: 'headset-outline', path: '/support' },
-    { label: 'الإشعارات', icon: 'notifications-outline', path: '/notifications' },
-  ];
+  // The customer side and the courier side share the drawer; only the entries
+  // differ, so the two halves of the app behave the same way.
+  const items =
+    givenItems || [
+      { label: 'الحساب', icon: 'person-outline', path: '/account' },
+      { label: 'عناوين التوصيل', icon: 'location-outline', path: '/addresses' },
+      { label: 'الدعم والشكاوى', icon: 'headset-outline', path: '/support' },
+      { label: 'الإشعارات', icon: 'notifications-outline', path: '/notifications' },
+    ];
 
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>

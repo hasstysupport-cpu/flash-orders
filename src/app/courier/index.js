@@ -25,6 +25,7 @@ import {
   putDriverLocation,
   setOrderStatus,
 } from '../../lib/api';
+import { useDrawer } from '../../components/DrawerProvider';
 import { useAuth } from '../../lib/auth';
 import { COLORS, FUWWAH, ORDER_STATUS_LABEL, RADIUS, SPACE } from '../../lib/constants';
 
@@ -32,6 +33,7 @@ export default function CourierDashboard() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const { openDrawer } = useDrawer();
 
   const [courier, setCourier] = useState(null);
   const [online, setOnline] = useState(false);
@@ -337,13 +339,13 @@ export default function CourierDashboard() {
               {order.areas?.name || 'فوه'} · إجمالي الطلب {Number(order.total)} ج
             </Txt>
             <Pressable
-              onPress={() => take(order)}
+              onPress={() => router.push(`/courier/offer/${order.id}`)}
               disabled={busy}
               testID="take-order"
               style={[styles.primaryBtn, { marginTop: SPACE.md }]}
             >
               <Txt size={13} weight="bold" color={COLORS.bg}>
-                استلم الطلب
+                شوف التفاصيل واستلم
               </Txt>
             </Pressable>
           </View>

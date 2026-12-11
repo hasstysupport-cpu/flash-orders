@@ -13,7 +13,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 
-import AppDrawer from '../../components/AppDrawer';
+import { useDrawer } from '../../components/DrawerProvider';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Stars, Txt } from '../../components/ui';
@@ -36,7 +36,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [unread, setUnread] = useState(0);
-  const [drawer, setDrawer] = useState(false);
+  const { openDrawer } = useDrawer();
 
   const load = useCallback(async () => {
     setError('');
@@ -178,7 +178,7 @@ export default function HomeScreen() {
             ) : null}
           </Pressable>
           <Pressable
-            onPress={() => setDrawer(true)}
+            onPress={openDrawer}
             style={styles.avatar}
             accessibilityLabel="القائمة"
             testID="open-drawer"
@@ -394,7 +394,6 @@ export default function HomeScreen() {
         </Pressable>
       </ScrollView>
 
-      <AppDrawer open={drawer} onClose={() => setDrawer(false)} />
     </View>
   );
 }

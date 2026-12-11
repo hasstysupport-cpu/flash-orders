@@ -605,6 +605,24 @@ export function getOpenOrdersForCourier() {
   );
 }
 
+// Everything a courier needs before he says yes: the shop with its location,
+// the customer's area with its location, the note, and every line the customer
+// ordered with its quantity.
+export function getCourierOrderDetail(orderId) {
+  return run(
+    supabase
+      .from('orders')
+      .select(
+        'id, status, subtotal, delivery_fee, total, collected_total, address_note, created_at, courier_id,' +
+          ' providers!orders_provider_id_fkey(id, name, phone, lat, lng, area_id, areas(name)),' +
+          ' areas(name, lat, lng),' +
+          ' order_items(id, title, price, qty)',
+      )
+      .eq('id', orderId)
+      .maybeSingle(),
+  );
+}
+
 export function acceptOrderAsCourier(orderId, courierProviderId) {
   return run(
     supabase
@@ -627,6 +645,22 @@ export function getCourierActiveOrder(courierId) {
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
+  );
+}
+
+// Everything he ever delivered, not just today: the courier's own history.
+export function getCourierHistory(courierId) {
+  return run(
+    supabase
+      .from('orders')
+      .select(
+        'id, status, total, delivery_fee, collected_total, created_at, address_note,' +
+          ' providers!orders_provider_id_fkey(name), areas(name)',
+      )
+      .eq('courier_id', courierId)
+      .in('status', ['delivered', 'confirmed', 'picked_up', 'on_the_way', 'awaiting_confirmation'])
+      .order('created_at', { ascending: false })
+      .limit(100),
   );
 }
 

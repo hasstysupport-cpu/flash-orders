@@ -3,16 +3,27 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ComplaintButton from '../../components/ComplaintButton';
+import { DrawerProvider, useDrawer } from '../../components/DrawerProvider';
+import AppDrawer from '../../components/AppDrawer';
 import Icon from '../../components/Icon';
 import { COLORS, FONTS } from '../../lib/constants';
 
 // Three tabs: what can I order, what did I order, and my account (which is also
 // where a seller or a courier switches to their dashboard).
 export default function TabsLayout() {
+  return (
+    <DrawerProvider>
+      <CustomerTabs />
+    </DrawerProvider>
+  );
+}
+
+function CustomerTabs() {
   // The bar has to sit above the phone's gesture bar. Without the bottom inset
   // the labels end up under the navigation pill and the tabs are half
   // untappable on a phone using gesture navigation.
   const insets = useSafeAreaInsets();
+  const { open, closeDrawer } = useDrawer();
   const barHeight = 64 + insets.bottom;
 
   return (
@@ -83,6 +94,7 @@ export default function TabsLayout() {
       />
     </Tabs>
     <ComplaintButton bottom={barHeight + 16} />
+    <AppDrawer open={open} onClose={closeDrawer} />
     </View>
   );
 }

@@ -39,6 +39,7 @@ import {
   Locate,
   Map,
   MapPin,
+  Menu,
   Navigation,
   Package,
   Pencil,
@@ -100,6 +101,8 @@ const MAP = {
   // Favourites and the drawer
   heart: Heart,
   'heart-outline': Heart,
+  menu: Menu,
+  'menu-outline': Menu,
   'log-out-outline': LogOut,
   'headset-outline': LifeBuoy,
   'build-outline': Wrench,
