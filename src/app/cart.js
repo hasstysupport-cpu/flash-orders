@@ -14,7 +14,7 @@ import Icon from '../components/Icon';
 import Photo from '../components/Photo';
 import { Empty, Txt } from '../components/ui';
 import ComplaintButton from '../components/ComplaintButton';
-import { createOrder, getProvider } from '../lib/api';
+import { createOrder, getAddresses, getProvider, saveAddress } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { COLORS, RADIUS, SPACE } from '../lib/constants';
@@ -27,6 +27,7 @@ export default function CartScreen() {
   const cart = useCart();
 
   const [address, setAddress] = useState('');
+  const [savedAddress, setSavedAddress] = useState(null);
   const [areaId, setAreaId] = useState(null);
   const [minOrder, setMinOrder] = useState(0);
   const [sending, setSending] = useState(false);
@@ -48,6 +49,27 @@ export default function CartScreen() {
     load();
   }, [load]);
 
+  // The address the customer already saved is the address the order goes to.
+  // Without one the order cannot be placed: a delivery with nowhere to go is
+  // not a delivery.
+  useEffect(() => {
+    if (!profile?.id) return;
+    let alive = true;
+    getAddresses(profile.id)
+      .then((rows) => {
+        if (!alive) return;
+        const fallback = (rows || []).find((row) => row.is_default) || (rows || [])[0];
+        if (!fallback) return;
+        setSavedAddress(fallback);
+        setAddress((current) => current || fallback.address_text || '');
+        if (fallback.area_id) setAreaId(fallback.area_id);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [profile?.id]);
+
   const short = cart.subtotal > 0 && cart.subtotal < minOrder;
 
   const place = async () => {
@@ -59,6 +81,10 @@ export default function CartScreen() {
     }
     if (!profile?.id) {
       setError('محتاجين تكون مسجّل دخول تاني علشان نبعت الطلب');
+      return;
+    }
+    if (!address.trim()) {
+      setError('اكتب عنوان التوصيل الأول — من غير عنوان الطلب مش هيتوصل');
       return;
     }
     setSending(true);
@@ -74,6 +100,17 @@ export default function CartScreen() {
         discount: cart.discount,
         promoCode: cart.promo?.code || null,
       });
+      // Remember the address he typed, so the next order prefills it instead of
+      // asking again.
+      if (!savedAddress) {
+        saveAddress({
+          userId: profile.id,
+          label: 'البيت',
+          areaId,
+          addressText: address.trim(),
+          isDefault: true,
+        }).catch(() => {});
+      }
       cart.clear();
       router.replace(`/order/${order.id}`);
     } catch (caught) {
@@ -181,7 +218,18 @@ export default function CartScreen() {
             multiline
             style={styles.input}
             textAlign="right"
+            testID="cart-address"
           />
+          {savedAddress && address === (savedAddress.address_text || '') ? (
+            <Txt size={11} color={COLORS.ok}>
+              بنوصّل على العنوان المحفوظ: {savedAddress.label}
+            </Txt>
+          ) : null}
+          {!address.trim() ? (
+            <Txt size={11} color={COLORS.danger}>
+              العنوان مطلوب قبل تأكيد الطلب
+            </Txt>
+          ) : null}
         </View>
 
         <View style={styles.card}>
@@ -261,11 +309,11 @@ export default function CartScreen() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + SPACE.md }]}>
         <Pressable
           onPress={place}
-          disabled={sending || short}
+          disabled={sending || short || !address.trim()}
           accessibilityRole="button"
           accessibilityLabel="تأكيد الطلب"
           testID="place-order"
-          style={[styles.primary, (sending || short) && { opacity: 0.5 }]}
+          style={[styles.primary, (sending || short || !address.trim()) && { opacity: 0.5 }]}
         >
           <Txt size={15} weight="bold" color={COLORS.bg}>
             {sending ? 'بنبعت الطلب...' : `أكّد الطلب · ${cart.total} ج`}

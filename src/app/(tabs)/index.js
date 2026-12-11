@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Stars, Txt } from '../../components/ui';
-import { getProviders, unreadNotifications } from '../../lib/api';
+import { getAddresses, getProviders, unreadNotifications } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE, VERTICALS } from '../../lib/constants';
 
@@ -25,6 +25,7 @@ export default function HomeScreen() {
   const { profile } = useAuth();
 
   const [vertical, setVertical] = useState('restaurant');
+  const [defaultAddress, setDefaultAddress] = useState(null);
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,6 +51,23 @@ export default function HomeScreen() {
 
   // The unread count comes from the notifications table, which the database
   // writes on every order change, so the bell is never a guess.
+  // The address under the header is the customer's saved address, not a fixed
+  // string: the cart sends the order to this same place.
+  useEffect(() => {
+    if (!profile?.id) return;
+    let alive = true;
+    getAddresses(profile.id)
+      .then((rows) => {
+        if (!alive) return;
+        const fallback = (rows || []).find((row) => row.is_default) || (rows || [])[0] || null;
+        setDefaultAddress(fallback);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [profile?.id]);
+
   useEffect(() => {
     if (!profile?.id) return;
     let alive = true;
@@ -81,7 +99,7 @@ export default function HomeScreen() {
             <View style={styles.addressValue}>
               <Icon name="location-sharp" size={13} color={COLORS.orange} />
               <Txt size={15} weight="bold" numberOfLines={1}>
-                فوه، وسط البلد
+                {defaultAddress?.address_text || 'حدّد عنوانك'}
               </Txt>
               <Icon name="chevron-down" size={13} color={COLORS.muted} />
             </View>

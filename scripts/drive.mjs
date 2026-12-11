@@ -390,7 +390,7 @@ function customerPass() {
       sleep(2000);
       shot('14-cart');
       const addressField = uiNodes().filter((node) => node.cls.includes('EditText'));
-      if (addressField.length) typeInto(0, 'شارع الجمهورية، عمارة 12، الدور التاني');
+      if (addressField.length) typeInto(0, 'test street 12');
       sleep(800);
       const beforeConfirm = screenSignature();
       tapId('place-order', { optional: true, label: 'place-order' });

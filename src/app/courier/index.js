@@ -213,7 +213,7 @@ export default function CourierDashboard() {
               {done.length}
             </Txt>
             <Txt size={11} color={COLORS.muted}>
-              طلب خلصته النهاردة
+              توصيلات خلصتها
             </Txt>
           </View>
           <View style={styles.stat}>
@@ -221,7 +221,7 @@ export default function CourierDashboard() {
               {todayTotal} ج
             </Txt>
             <Txt size={11} color={COLORS.muted}>
-              توصيل النهاردة
+              أرباحك النهاردة
             </Txt>
           </View>
         </View>
