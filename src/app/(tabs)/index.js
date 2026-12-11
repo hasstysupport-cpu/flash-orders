@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Stars, Txt } from '../../components/ui';
-import { getProviders } from '../../lib/api';
+import { getProviders, unreadNotifications } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE, VERTICALS } from '../../lib/constants';
 
@@ -29,6 +29,7 @@ export default function HomeScreen() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unread, setUnread] = useState(0);
 
   const load = useCallback(async () => {
     setError('');
@@ -46,6 +47,19 @@ export default function HomeScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // The unread count comes from the notifications table, which the database
+  // writes on every order change, so the bell is never a guess.
+  useEffect(() => {
+    if (!profile?.id) return;
+    let alive = true;
+    unreadNotifications(profile.id)
+      .then((count) => alive && setUnread(count))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [profile?.id]);
 
   const open = useMemo(() => rows.filter((row) => row.is_open), [rows]);
   // Promoted row: the shops that are open, best rated first, three at most.
@@ -72,6 +86,20 @@ export default function HomeScreen() {
               <Icon name="chevron-down" size={13} color={COLORS.muted} />
             </View>
           </View>
+          <Pressable
+            onPress={() => router.push('/notifications')}
+            style={styles.bell}
+            accessibilityLabel="الإشعارات"
+          >
+            <Icon name="bell-outline" size={20} color={COLORS.ink} />
+            {unread > 0 ? (
+              <View style={styles.badge}>
+                <Txt size={9} weight="bold" color={COLORS.bg}>
+                  {unread > 9 ? '9+' : unread}
+                </Txt>
+              </View>
+            ) : null}
+          </Pressable>
           <Pressable onPress={() => router.push('/account')} style={styles.avatar} accessibilityLabel="حسابي">
             <Txt size={13} weight="bold" color={COLORS.bg}>
               {(profile?.full_name || 'ف').slice(0, 1)}
@@ -276,6 +304,19 @@ const styles = StyleSheet.create({
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   addressText: { flex: 1, alignItems: 'flex-end' },
   addressValue: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
+  bell: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    minWidth: 15,
+    height: 15,
+    borderRadius: 8,
+    paddingHorizontal: 3,
+    backgroundColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   avatar: {
     width: 34,
     height: 34,

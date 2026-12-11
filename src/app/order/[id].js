@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { Loading, Txt } from '../../components/ui';
-import { cancelOrder, getCourierPublic, getDriverLocation, getOrderFull } from '../../lib/api';
+import { cancelOrder, customerConfirmOrder, customerDisputeOrder, getCourierPublic, getDriverLocation, getOrderFull } from '../../lib/api';
 import { COLORS, ORDER_STATUS_LABEL, ORDER_STEPS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDateTime } from '../../lib/format';
 
@@ -31,6 +31,9 @@ export default function OrderScreen() {
 
   const [order, setOrder] = useState(null);
   const [courier, setCourier] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [disputeReason, setDisputeReason] = useState('');
+  const [error, setError] = useState('');
   const [courierPoint, setCourierPoint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -229,10 +232,69 @@ export default function OrderScreen() {
             ) : null}
           </View>
 
-          {order.status === 'placed' ? (
+          {/* The customer's answer to the courier's "delivered": the only thing
+              that closes the order now. */}
+          {order.status === 'awaiting_confirmation' ? (
+            <View style={styles.confirmBox}>
+              <Txt size={15} weight="bold">
+                استلمت الطلب؟
+              </Txt>
+              <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+                الطيار قال إنه سلّم. أكّد لو وصل، أو ارفض لو فيه مشكلة واكتب السبب.
+              </Txt>
+              <View style={styles.confirmRow}>
+                <Pressable
+                  onPress={async () => {
+                    try {
+                      await customerConfirmOrder(order.id);
+                    } catch (caught) {
+                      setError(caught.message);
+                    }
+                    load();
+                  }}
+                  style={[styles.confirmBtn, { backgroundColor: COLORS.ok }]}
+                >
+                  <Txt size={13} weight="bold" color={COLORS.bg}>
+                    أيوه وصل
+                  </Txt>
+                </Pressable>
+                <Pressable
+                  onPress={async () => {
+                    try {
+                      await customerDisputeOrder(order.id, disputeReason.trim());
+                    } catch (caught) {
+                      setError(caught.message);
+                    }
+                    load();
+                  }}
+                  style={[styles.confirmBtn, { backgroundColor: COLORS.dangerSoft }]}
+                >
+                  <Txt size={13} weight="bold" color={COLORS.danger}>
+                    ماجاش / فيه مشكلة
+                  </Txt>
+                </Pressable>
+              </View>
+              <TextInput
+                value={disputeReason}
+                onChangeText={setDisputeReason}
+                placeholder="اكتب المشكلة (اختياري)"
+                placeholderTextColor={COLORS.faint}
+                style={styles.reasonInput}
+                textAlign="right"
+              />
+            </View>
+          ) : null}
+
+          {/* Cancelling is allowed only before a courier takes the order; the
+              database refuses after that, and the screen says why. */}
+          {['placed', 'accepted'].includes(order.status) && !order.courier_id ? (
             <Pressable
               onPress={async () => {
-                await cancelOrder(order.id);
+                try {
+                  await cancelOrder(order.id, cancelReason.trim());
+                } catch (caught) {
+                  setError(caught.message);
+                }
                 load();
               }}
               style={styles.cancel}
@@ -241,6 +303,24 @@ export default function OrderScreen() {
                 إلغاء الطلب
               </Txt>
             </Pressable>
+          ) : null}
+
+          {order.courier_id && ['placed', 'accepted', 'on_the_way'].includes(order.status) ? (
+            <Txt size={11} color={COLORS.muted} align="center" style={{ marginTop: SPACE.md }}>
+              الطيار استلم الطلب — الإلغاء مقفول بعد كده. لو فيه مشكلة كلّم الدعم.
+            </Txt>
+          ) : null}
+
+          {order.status === 'disputed' ? (
+            <Txt size={12} color={COLORS.warn} align="center" style={{ marginTop: SPACE.md }}>
+              الطلب في مراجعة مع فريق فلاش
+            </Txt>
+          ) : null}
+
+          {error ? (
+            <Txt size={12} color={COLORS.danger} align="center" style={{ marginTop: SPACE.sm }}>
+              {error}
+            </Txt>
           ) : null}
         </View>
       </ScrollView>
@@ -321,5 +401,28 @@ const styles = StyleSheet.create({
   },
   itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   divider: { height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.md },
+  confirmBox: {
+    marginTop: SPACE.md,
+    padding: SPACE.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.raised,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    gap: SPACE.sm,
+  },
+  confirmRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm },
+  confirmBtn: { flex: 1, height: 44, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  reasonInput: {
+    marginTop: SPACE.sm,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.bg,
+    color: COLORS.ink,
+    fontFamily: 'Rubik-Regular',
+    fontSize: 12,
+    paddingHorizontal: SPACE.sm,
+  },
   cancel: { alignItems: 'center', paddingVertical: SPACE.md },
 });
