@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     color: COLORS.ink,
-    fontFamily: 'Cairo-Regular',
+    fontFamily: 'Rubik-Regular',
     fontSize: 13,
     padding: 0,
   },

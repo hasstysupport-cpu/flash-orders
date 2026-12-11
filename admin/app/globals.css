@@ -1,16 +1,18 @@
 @import 'tailwindcss';
+@import './tokens.css';
 
 @theme {
-  --color-ink: #f7f7f8;
-  --color-muted: #a3a3ab;
-  --color-line: #26262c;
-  --color-paper: #0a0a0b;
-  --color-card: #16161a;
-  --color-raised: #1f1f24;
-  --color-accent: #fdbd03;
-  --color-accentsoft: #2c2410;
-  --color-danger: #d92129;
-  --font-sans: 'Almarai', 'Segoe UI', system-ui, sans-serif;
+  --color-ink: var(--flash-text);
+  --color-muted: var(--flash-text-muted);
+  --color-line: var(--flash-border);
+  --color-paper: var(--flash-background);
+  --color-card: var(--flash-surface);
+  --color-raised: var(--flash-surface-raised);
+  --color-accent: var(--flash-accent);
+  --color-accentsoft: var(--flash-accent-soft);
+  --color-danger: var(--flash-danger);
+  --color-primary: var(--flash-primary);
+  --font-sans: var(--flash-font-family);
 }
 
 html {

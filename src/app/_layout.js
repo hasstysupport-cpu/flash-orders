@@ -109,13 +109,13 @@ function RootNavigator({ rtlNeedsRestart }) {
 }
 
 export default function RootLayout() {
-  // Cairo, the same four weights the rides app uses: the face his approved
-  // screens are drawn in. Bundled, so the first paint is already correct.
+  // Rubik, five real weight files, the face he picked from the sample sheet.
   const [fontsLoaded, fontError] = useFonts({
-    'Cairo-Regular': require('../../assets/fonts/Cairo-Regular.ttf'),
-    'Cairo-Medium': require('../../assets/fonts/Cairo-Medium.ttf'),
-    'Cairo-SemiBold': require('../../assets/fonts/Cairo-SemiBold.ttf'),
-    'Cairo-Bold': require('../../assets/fonts/Cairo-Bold.ttf'),
+    'Rubik-Regular': require('../../assets/fonts/Rubik-Regular.ttf'),
+    'Rubik-Medium': require('../../assets/fonts/Rubik-Medium.ttf'),
+    'Rubik-SemiBold': require('../../assets/fonts/Rubik-SemiBold.ttf'),
+    'Rubik-Bold': require('../../assets/fonts/Rubik-Bold.ttf'),
+    'Rubik-ExtraBold': require('../../assets/fonts/Rubik-ExtraBold.ttf'),
   });
   const [rtlNeedsRestart, setRtlNeedsRestart] = useState(false);
 

@@ -1,0 +1,126 @@
+/* GENERATED from design/tokens.json by design/build-tokens.mjs. Do not edit by hand. */
+:root {
+  --flash-background: #000000;
+  --flash-surface: #101012;
+  --flash-surface-raised: #1A1A1E;
+  --flash-surface-sunken: #08080A;
+  --flash-border: #26262C;
+  --flash-border-strong: #3A3A44;
+  --flash-text: #F7F7F8;
+  --flash-text-muted: #A3A3AB;
+  --flash-text-faint: #6E6E78;
+  --flash-primary: #B0131A;
+  --flash-primary-pressed: #8E0F15;
+  --flash-primary-soft: #2A1214;
+  --flash-on-primary: #FFFFFF;
+  --flash-accent: #FDBD03;
+  --flash-accent-pressed: #D9A003;
+  --flash-accent-soft: #2C2410;
+  --flash-on-accent: #0A0A0B;
+  --flash-success: #3DD68C;
+  --flash-success-soft: #12291E;
+  --flash-warning: #FDBD03;
+  --flash-warning-soft: #2C2410;
+  --flash-danger: #FF6B6B;
+  --flash-danger-soft: #33161A;
+  --flash-overlay: rgba(0,0,0,0.62);
+  --flash-glow: rgba(176,19,26,0.28);
+  --flash-space-xs: 4px;
+  --flash-space-sm: 8px;
+  --flash-space-md: 12px;
+  --flash-space-lg: 16px;
+  --flash-space-xl: 24px;
+  --flash-space-xxl: 32px;
+  --flash-radius-xs: 6px;
+  --flash-radius-sm: 10px;
+  --flash-radius-md: 14px;
+  --flash-radius-lg: 20px;
+  --flash-radius-xl: 28px;
+  --flash-radius-pill: 999px;
+  --flash-icon-xs: 12px;
+  --flash-icon-sm: 16px;
+  --flash-icon-md: 20px;
+  --flash-icon-lg: 24px;
+  --flash-icon-xl: 32px;
+  --flash-button-sm-height: 40px;
+  --flash-button-sm-radius: 10px;
+  --flash-button-sm-padding-x: 14px;
+  --flash-button-md-height: 48px;
+  --flash-button-md-radius: 12px;
+  --flash-button-md-padding-x: 18px;
+  --flash-button-lg-height: 52px;
+  --flash-button-lg-radius: 12px;
+  --flash-button-lg-padding-x: 20px;
+  --flash-font-family: "Rubik", system-ui, sans-serif;
+  --flash-type-display-size: 28px;
+  --flash-type-display-line: 40px;
+  --flash-type-display-weight: 700;
+  --flash-type-title-size: 22px;
+  --flash-type-title-line: 32px;
+  --flash-type-title-weight: 700;
+  --flash-type-heading-size: 18px;
+  --flash-type-heading-line: 28px;
+  --flash-type-heading-weight: 600;
+  --flash-type-subheading-size: 16px;
+  --flash-type-subheading-line: 26px;
+  --flash-type-subheading-weight: 600;
+  --flash-type-body-size: 15px;
+  --flash-type-body-line: 24px;
+  --flash-type-body-weight: 400;
+  --flash-type-bodyStrong-size: 15px;
+  --flash-type-bodyStrong-line: 24px;
+  --flash-type-bodyStrong-weight: 600;
+  --flash-type-meta-size: 13px;
+  --flash-type-meta-line: 20px;
+  --flash-type-meta-weight: 400;
+  --flash-type-caption-size: 11px;
+  --flash-type-caption-line: 18px;
+  --flash-type-caption-weight: 400;
+  --flash-type-button-size: 15px;
+  --flash-type-button-line: 22px;
+  --flash-type-button-weight: 700;
+  --flash-type-tab-size: 10px;
+  --flash-type-tab-line: 14px;
+  --flash-type-tab-weight: 500;
+}
+
+--flash-e0: 0 0px 0px #00000000;
+--flash-e1: 0 2px 8px #00000059;
+--flash-e2: 0 6px 16px #00000073;
+--flash-e3: 0 12px 28px #0000008c;
+
+@font-face {
+  font-family: "Rubik";
+  font-weight: 400;
+  font-style: normal;
+  src: url("/fonts/Rubik-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rubik";
+  font-weight: 500;
+  font-style: normal;
+  src: url("/fonts/Rubik-Medium.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rubik";
+  font-weight: 600;
+  font-style: normal;
+  src: url("/fonts/Rubik-SemiBold.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rubik";
+  font-weight: 700;
+  font-style: normal;
+  src: url("/fonts/Rubik-Bold.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rubik";
+  font-weight: 800;
+  font-style: normal;
+  src: url("/fonts/Rubik-ExtraBold.ttf") format("truetype");
+  font-display: swap;
+}

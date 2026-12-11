@@ -8,48 +8,47 @@ export const APP = {
 
 export const CURRENCY = 'ج';
 
+import { COLORS as TOKENS, FONTS as TOKEN_FONTS, RADIUS as TOKEN_RADIUS, SPACE as TOKEN_SPACE } from './tokens';
+
+export { TYPE, ELEVATION, ICON, BUTTON } from './tokens';
+
+// The palette comes from design/tokens.json, generated from his logo
+// (red #B0131A, amber #FDBD03, black #000000). The names below are the ones the
+// screens already use, pointed at the token roles so a change happens once.
 export const COLORS = {
-  // His Flash palette, sampled from the two brand files he sent: the red of the
-  // mark, the amber of the route line, and black. Every screen reads these
-  // tokens, so the whole app is dark from one place.
-  bg: '#0A0A0B',
-  card: '#16161A',
-  raised: '#1F1F24',
-  ink: '#F7F7F8',
-  muted: '#A3A3AB',
-  faint: '#6E6E78',
-  line: '#26262C',
-  accent: '#D92129',
-  accentSoft: '#2A1214',
-  danger: '#FF6B6B',
-  dangerSoft: '#33161A',
-  warn: '#FDBD03',
-  warnSoft: '#2C2410',
-  ok: '#3DD68C',
-  okSoft: '#12291E',
-  // The amber of the route line: every action that is not the red primary.
-  orange: '#FDBD03',
-  orangeDeep: '#FFC53D',
-  orangeSoft: '#2C2410',
-  tealDeep: '#B0131A',
-  tealSoft: '#2A1214',
-  // Map plate, so the tiles sit on the same black as everything else.
-  mapBg: '#101013',
-  glow: 'rgba(217,33,41,0.28)',
+  bg: TOKENS.background,
+  card: TOKENS.surface,
+  raised: TOKENS.surfaceRaised,
+  ink: TOKENS.text,
+  muted: TOKENS.textMuted,
+  faint: TOKENS.textFaint,
+  line: TOKENS.border,
+  accent: TOKENS.primary,
+  accentSoft: TOKENS.primarySoft,
+  danger: TOKENS.danger,
+  dangerSoft: TOKENS.dangerSoft,
+  warn: TOKENS.warning,
+  warnSoft: TOKENS.warningSoft,
+  ok: TOKENS.success,
+  okSoft: TOKENS.successSoft,
+  orange: TOKENS.accent,
+  orangeDeep: TOKENS.accentPressed,
+  orangeSoft: TOKENS.accentSoft,
+  tealDeep: TOKENS.primaryPressed,
+  tealSoft: TOKENS.primarySoft,
+  mapBg: TOKENS.surfaceSunken,
+  glow: TOKENS.glow,
+  onAccent: TOKENS.onAccent,
+  onPrimary: TOKENS.onPrimary,
 };
 
-export const RADIUS = { sm: 10, md: 14, lg: 20, pill: 999 };
-export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+// Rubik, five real weight files. One face for Arabic and Latin, so numbers and
+// Latin names stay in the same family.
+export const FONTS = TOKEN_FONTS;
 
-// One family for the whole app: Cairo, the face the approved rides app is drawn
-// in. Same four weights, same names, bundled in assets/fonts and loaded in
-// app/_layout.js before the first paint.
-export const FONTS = {
-  regular: 'Cairo-Regular',
-  medium: 'Cairo-Medium',
-  semi: 'Cairo-SemiBold',
-  bold: 'Cairo-Bold',
-};
+export const RADIUS = TOKEN_RADIUS;
+export const SPACE = TOKEN_SPACE;
+
 
 // Fuwwah centre, verified against OpenStreetMap (Nominatim, town "فوه").
 export const FUWWAH = { lat: 31.2049412, lng: 30.5487811 };

@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line,
     color: COLORS.ink,
-    fontFamily: 'Cairo-Regular',
+    fontFamily: 'Rubik-Regular',
     fontSize: 13,
     paddingHorizontal: SPACE.md,
   },
