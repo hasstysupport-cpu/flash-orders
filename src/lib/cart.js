@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 const KEY = 'flash-orders.cart.v1';
-const EMPTY = { shop: null, items: [] };
+const EMPTY = { shop: null, items: [], promo: null };
 const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
@@ -20,7 +20,11 @@ export function CartProvider({ children }) {
         if (!alive || !raw) return;
         const parsed = JSON.parse(raw);
         if (parsed?.shop?.id) {
-          setCart({ shop: parsed.shop, items: Array.isArray(parsed.items) ? parsed.items : [] });
+          setCart({
+            shop: parsed.shop,
+            items: Array.isArray(parsed.items) ? parsed.items : [],
+            promo: parsed.promo || null,
+          });
         }
       })
       .catch(() => {})
@@ -45,6 +49,7 @@ export function CartProvider({ children }) {
 
       return {
         shop,
+        promo: sameShop ? current.promo : null,
         items: existing
           ? items.map((row) =>
               row.listingId === item.listingId ? { ...row, qty: row.qty + (item.qty ?? 1) } : row,
@@ -60,24 +65,35 @@ export function CartProvider({ children }) {
         qty <= 0
           ? current.items.filter((row) => row.listingId !== listingId)
           : current.items.map((row) => (row.listingId === listingId ? { ...row, qty } : row));
-      return items.length ? { shop: current.shop, items } : EMPTY;
+      return items.length ? { shop: current.shop, items, promo: current.promo } : EMPTY;
     });
   }, []);
 
   const clear = useCallback(() => setCart(EMPTY), []);
 
+  // A code is validated against the database by the caller and only the result
+  // lands here, so the cart never invents a discount.
+  const setPromo = useCallback((promo) => {
+    setCart((current) => ({ ...current, promo: promo || null }));
+  }, []);
+
   const value = useMemo(() => {
     const subtotal = cart.items.reduce((sum, row) => sum + Number(row.price) * row.qty, 0);
     const count = cart.items.reduce((sum, row) => sum + row.qty, 0);
+    const deliveryFee = Number(cart.shop?.delivery_fee ?? 0);
+    const discount = Math.min(Number(cart.promo?.discount ?? 0), subtotal);
     return {
       shop: cart.shop,
       items: cart.items,
       count,
       subtotal,
-      deliveryFee: Number(cart.shop?.delivery_fee ?? 0),
-      total: subtotal + Number(cart.shop?.delivery_fee ?? 0),
+      deliveryFee,
+      promo: cart.promo,
+      discount,
+      total: Math.max(0, subtotal + deliveryFee - discount),
       add,
       setQty,
+      setPromo,
       clear,
     };
   }, [cart, add, setQty, clear]);

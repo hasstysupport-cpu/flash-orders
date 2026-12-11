@@ -70,6 +70,8 @@ export default function CartScreen() {
         areaId,
         addressNote: address.trim(),
         deliveryFee: cart.deliveryFee,
+        discount: cart.discount,
+        promoCode: cart.promo?.code || null,
       });
       cart.clear();
       router.replace(`/order/${order.id}`);
@@ -197,6 +199,19 @@ export default function CartScreen() {
               {cart.deliveryFee} ج
             </Txt>
           </View>
+          {cart.discount > 0 ? (
+            <>
+              <View style={styles.divider} />
+              <View style={styles.sumRow}>
+                <Txt size={13} color={COLORS.ok}>
+                  خصم {cart.promo?.code}
+                </Txt>
+                <Txt size={13} weight="semi" color={COLORS.ok}>
+                  -{cart.discount} ج
+                </Txt>
+              </View>
+            </>
+          ) : null}
           <View style={styles.divider} />
           <View style={styles.sumRow}>
             <Txt size={15} weight="bold">
@@ -213,6 +228,14 @@ export default function CartScreen() {
             </Txt>
           </View>
         </View>
+
+        <Pressable onPress={() => router.push('/offers')} style={styles.promoLink}>
+          <Icon name="pricetag-outline" size={15} color={COLORS.orange} />
+          <Txt size={12} weight="semi" color={COLORS.orange} style={{ flex: 1 }}>
+            {cart.promo ? `كود ${cart.promo.code} متطبق` : 'عندك كود خصم؟'}
+          </Txt>
+          <Icon name="chevron-back" size={14} color={COLORS.faint} />
+        </Pressable>
 
         <View style={styles.legal}>
           <Icon name="information-circle-outline" size={15} color={COLORS.muted} />
@@ -294,6 +317,16 @@ const styles = StyleSheet.create({
   },
   sumRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cashRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.md },
+  promoLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    padding: SPACE.md,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+  },
   legal: {
     flexDirection: 'row',
     gap: SPACE.sm,

@@ -115,6 +115,24 @@ export default function HomeScreen() {
           })}
         </View>
 
+        <Pressable
+          onPress={() => router.push('/offers')}
+          style={({ pressed }) => [styles.offersStrip, pressed && { opacity: 0.94 }]}
+        >
+          <View style={styles.offersIcon}>
+            <Icon name="pricetag" size={16} color={COLORS.bg} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt size={14} weight="bold">
+              العروض والأكواد
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              خصومات شغالة دلوقتي وكود الخصم بتاعك
+            </Txt>
+          </View>
+          <Icon name="chevron-back" size={16} color={COLORS.orange} />
+        </Pressable>
+
         {error ? (
           <View style={styles.errorCard}>
             <Txt size={13} color={COLORS.danger}>
@@ -302,6 +320,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tileIconActive: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
+  offersStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    marginHorizontal: SPACE.lg,
+    marginTop: SPACE.lg,
+    padding: SPACE.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.raised,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
+  offersIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 999,
+    backgroundColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   errorCard: {
     marginHorizontal: SPACE.lg,
     marginTop: SPACE.md,

@@ -93,9 +93,10 @@ export function getNearbyDrivers() {
 
 // --- orders ----------------------------------------------------------------
 
-export async function createOrder({ customerId, providerId, items, areaId, addressNote, deliveryFee }) {
+export async function createOrder({ customerId, providerId, items, areaId, addressNote, deliveryFee, discount = 0, promoCode = null }) {
   const subtotal = items.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
   const fee = Number(deliveryFee ?? 0);
+  const off = Math.min(Number(discount ?? 0), subtotal);
 
   const order = await run(
     supabase
@@ -106,7 +107,9 @@ export async function createOrder({ customerId, providerId, items, areaId, addre
         status: 'placed',
         subtotal,
         delivery_fee: fee,
-        total: subtotal + fee,
+        total: Math.max(0, subtotal + fee - off),
+        discount: off,
+        promo_code: promoCode,
         area_id: areaId,
         address_note: addressNote,
         payment: 'cash',
@@ -680,4 +683,52 @@ export function getMyPlan(providerId) {
       .eq('id', providerId)
       .maybeSingle(),
   );
+}
+
+// --- offers and promo codes ------------------------------------------------
+//
+// The banners the admin publishes, and the codes a seller or the platform
+// issues. A code is checked here, not in the screen, so the discount the
+// customer sees is the one the database agreed to.
+
+export function getActivePromos() {
+  return run(
+    supabase
+      .from('promos')
+      .select('id, title, subtitle, kicker, image_url, icon, bg_color, target_type, target_path, target_id, starts_at, ends_at')
+      .eq('active', true)
+      .order('sort'),
+  );
+}
+
+export async function findPromoCode(code, subtotal, providerId) {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!clean) throw new Error('اكتب كود الخصم');
+
+  const row = await run(
+    supabase
+      .from('promo_codes')
+      .select('id, code, kind, value, min_order, max_uses, uses, provider_id, starts_at, ends_at, active')
+      .eq('code', clean)
+      .maybeSingle(),
+  );
+
+  if (!row || !row.active) throw new Error('الكود مش موجود أو متوقف');
+  const now = Date.now();
+  if (row.starts_at && new Date(row.starts_at).getTime() > now) throw new Error('الكود لسه ما بدأش');
+  if (row.ends_at && new Date(row.ends_at).getTime() < now) throw new Error('الكود انتهى');
+  if (row.max_uses !== null && row.uses >= row.max_uses) throw new Error('الكود خلص عدد مراته');
+  if (row.provider_id && providerId && row.provider_id !== providerId) {
+    throw new Error('الكود ده لمحل تاني');
+  }
+  if (Number(subtotal) < Number(row.min_order || 0)) {
+    throw new Error('الكود يحتاج طلب ' + Number(row.min_order) + ' ج على الأقل');
+  }
+
+  const discount =
+    row.kind === 'percent'
+      ? Math.round((Number(subtotal) * Number(row.value)) / 100)
+      : Math.min(Number(row.value), Number(subtotal));
+
+  return { code: row.code, discount, kind: row.kind, value: Number(row.value) };
 }
