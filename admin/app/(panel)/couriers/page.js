@@ -50,9 +50,9 @@ export default async function CouriersPage() {
         </Card>
       ) : null}
 
-      <Table head={['الطيار', 'الحالة', 'المركبة', 'المنطقة', 'أونلاين', 'آخر تحديث موقع', 'الانضمام']}>
+      <Table head={['الطيار', 'الموافقة', 'المركبة', 'المنطقة', 'الوردية', 'آخر تحديث موقع', 'الانضمام', 'إجراء']}>
         {couriers.length === 0 ? (
-          <EmptyRow colSpan={7}>مفيش طيارين لسه</EmptyRow>
+          <EmptyRow colSpan={8}>مفيش طيارين لسه</EmptyRow>
         ) : (
           couriers.map((row) => {
             const location = Array.isArray(row.driver_locations) ? row.driver_locations[0] : row.driver_locations;
@@ -74,6 +74,34 @@ export default async function CouriersPage() {
                   {location?.updated_at ? formatDateTime(location.updated_at) : '—'}
                 </td>
                 <td className="text-xs text-muted">{formatDateTime(row.created_at)}</td>
+                <td>
+                  <div className="flex flex-wrap gap-1">
+                    {row.status !== 'approved' ? (
+                      <form action={setProviderStatus}>
+                        <input type="hidden" name="id" value={row.id} />
+                        <input type="hidden" name="status" value="approved" />
+                        <SubmitButton>اعتماد</SubmitButton>
+                      </form>
+                    ) : null}
+                    {row.status !== 'suspended' ? (
+                      <form action={setProviderStatus}>
+                        <input type="hidden" name="id" value={row.id} />
+                        <input type="hidden" name="status" value="suspended" />
+                        <SubmitButton variant="danger" confirmText="توقف الطيار ده؟">
+                          إيقاف
+                        </SubmitButton>
+                      </form>
+                    ) : null}
+                    {row.phone ? (
+                      <a
+                        href={`tel:${row.phone}`}
+                        className="rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink"
+                      >
+                        اتصال
+                      </a>
+                    ) : null}
+                  </div>
+                </td>
               </tr>
             );
           })

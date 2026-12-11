@@ -405,7 +405,7 @@ export async function listComplaints(status) {
   const supabase = createAdminClient();
   let query = supabase
     .from('complaints')
-    .select('id, user_id, role, screen, category, body, photo_url, status, admin_note, created_at, updated_at, profiles(full_name, phone, role)')
+    .select('id, user_id, role, screen, category, body, photo_url, status, admin_note, admin_reply, replied_at, close_reason, assigned_to, created_at, updated_at, profiles!complaints_user_id_fkey(full_name, phone, role)')
     .order('created_at', { ascending: false })
     .limit(200);
   if (status) query = query.eq('status', status);
@@ -446,5 +446,16 @@ export async function listSupportMessages(ticketIds) {
 export async function listSettings() {
   const supabase = createAdminClient();
   const { data } = await supabase.from('app_settings').select('key, value, label, unit, updated_at').order('key');
+  return data || [];
+}
+
+// Who can own a complaint. The panel shows these names in the assign list.
+export async function listAdmins() {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from('profiles')
+    .select('id, full_name, phone')
+    .eq('role', 'admin')
+    .order('full_name');
   return data || [];
 }

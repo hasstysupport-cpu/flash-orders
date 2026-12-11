@@ -288,6 +288,14 @@ export default function ComplaintsScreen() {
                 <Txt size={11} color={COLORS.muted}>
                   {row.category || 'عام'} — {screenLabel(row.screen)}
                 </Txt>
+                {row.admin_reply ? (
+                  <View style={styles.reply}>
+                    <Txt size={11} weight="semi" color={COLORS.ok}>
+                      رد فريق فلاش
+                    </Txt>
+                    <Txt size={12}>{row.admin_reply}</Txt>
+                  </View>
+                ) : null}
                 {row.photo_url ? <Image source={{ uri: row.photo_url }} style={styles.attached} /> : null}
               </View>
             );
@@ -332,5 +340,6 @@ const styles = StyleSheet.create({
   attached: { width: 140, height: 105, borderRadius: RADIUS.sm },
   attach: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'flex-end', paddingVertical: 4 },
   primary: { backgroundColor: COLORS.orange, borderRadius: RADIUS.md, paddingVertical: 14, alignItems: 'center' },
+  reply: { borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.okSoft, padding: SPACE.sm, gap: 2 },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

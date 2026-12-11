@@ -268,3 +268,55 @@ export async function saveSettings(formData) {
   revalidatePath('/plans');
   revalidatePath('/dashboard');
 }
+
+export async function replyToComplaint(formData) {
+  const id = String(formData.get('id'));
+  const reply = String(formData.get('reply') || '').trim();
+  if (!id || !reply) return;
+
+  const supabase = createAdminClient();
+  await supabase
+    .from('complaints')
+    .update({
+      admin_reply: reply,
+      replied_at: new Date().toISOString(),
+      status: 'fixing',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id);
+
+  revalidatePath('/complaints');
+}
+
+export async function assignComplaint(formData) {
+  const id = String(formData.get('id'));
+  const owner = String(formData.get('assigned_to') || '');
+  if (!id) return;
+
+  const supabase = createAdminClient();
+  await supabase
+    .from('complaints')
+    .update({ assigned_to: owner || null, updated_at: new Date().toISOString() })
+    .eq('id', id);
+
+  revalidatePath('/complaints');
+}
+
+export async function closeComplaint(formData) {
+  const id = String(formData.get('id'));
+  const reason = String(formData.get('close_reason') || '').trim();
+  if (!id) return;
+
+  const supabase = createAdminClient();
+  await supabase
+    .from('complaints')
+    .update({
+      status: 'closed',
+      close_reason: reason || null,
+      fixed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id);
+
+  revalidatePath('/complaints');
+}

@@ -1085,7 +1085,7 @@ export function getMyComplaints(userId) {
   return run(
     supabase
       .from('complaints')
-      .select('id, screen, category, body, photo_url, status, created_at')
+      .select('id, screen, category, body, photo_url, status, admin_reply, replied_at, created_at')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(30),

@@ -1,9 +1,9 @@
 import Link from 'next/link';
 
-import { saveComplaintNote, setComplaintStatus } from '@/app/actions/admin';
+import { assignComplaint, closeComplaint, replyToComplaint, saveComplaintNote, setComplaintStatus } from '@/app/actions/admin';
 import SubmitButton from '@/components/SubmitButton';
 import { Badge, EmptyRow, Table } from '@/components/ui';
-import { listComplaints } from '@/lib/data';
+import { listAdmins, listComplaints } from '@/lib/data';
 import { COMPLAINT_STATUS, ROLE_LABELS, formatDateTime, screenLabel, statusTone } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ const FILTERS = [
 export default async function ComplaintsPage({ searchParams }) {
   const params = await searchParams;
   const status = FILTERS.some((item) => item.value && item.value === params?.status) ? params.status : '';
-  const complaints = await listComplaints(status);
+  const [complaints, admins] = await Promise.all([listComplaints(status), listAdmins()]);
 
   const open = complaints.filter((row) => row.status === 'open').length;
 
@@ -59,20 +59,40 @@ export default async function ComplaintsPage({ searchParams }) {
               </td>
               <td className="text-xs text-muted">{screenLabel(row.screen)}</td>
               <td className="text-xs">{row.category || '—'}</td>
-              <td className="max-w-80 text-xs">
-                <div className="whitespace-pre-wrap">{row.body}</div>
-                {row.admin_note ? (
-                  <div className="mt-1 text-[11px] text-muted">ملاحظة الفريق: {row.admin_note}</div>
+              <td className="max-w-96 text-xs">
+                {/* what the person actually wrote, readable before anything else */}
+                <div className="whitespace-pre-wrap rounded-lg bg-card px-2 py-1 text-[12px] leading-5">{row.body}</div>
+
+                {row.admin_reply ? (
+                  <div className="mt-1 rounded-lg border border-line px-2 py-1 text-[11px]">
+                    <span className="text-muted">رد الفريق: </span>
+                    {row.admin_reply}
+                  </div>
                 ) : null}
-                <form action={saveComplaintNote} className="mt-2 flex gap-1">
+
+                {row.close_reason ? (
+                  <div className="mt-1 text-[11px] text-muted">سبب الإغلاق: {row.close_reason}</div>
+                ) : null}
+
+                <form action={replyToComplaint} className="mt-2 flex flex-col gap-1">
+                  <input type="hidden" name="id" value={row.id} />
+                  <input
+                    name="reply"
+                    placeholder="ردك للعميل"
+                    className="w-full rounded border border-line px-2 py-1.5 text-[11px]"
+                  />
+                  <SubmitButton>رد على العميل</SubmitButton>
+                </form>
+
+                <form action={saveComplaintNote} className="mt-1 flex gap-1">
                   <input type="hidden" name="id" value={row.id} />
                   <input
                     name="note"
                     defaultValue={row.admin_note || ''}
-                    placeholder="ملاحظة إصلاح"
-                    className="w-40 rounded border border-line px-2 py-1 text-[11px]"
+                    placeholder="ملاحظة داخلية للإصلاح"
+                    className="w-full rounded border border-line px-2 py-1.5 text-[11px]"
                   />
-                  <SubmitButton variant="ghost">حفظ</SubmitButton>
+                  <SubmitButton variant="ghost">حفظ الملاحظة</SubmitButton>
                 </form>
               </td>
               <td>
@@ -90,6 +110,22 @@ export default async function ComplaintsPage({ searchParams }) {
               <td className="text-xs text-muted">{formatDateTime(row.created_at)}</td>
               <td>
                 <div className="flex flex-col gap-1">
+                  <form action={assignComplaint} className="flex gap-1">
+                    <input type="hidden" name="id" value={row.id} />
+                    <select
+                      name="assigned_to"
+                      defaultValue={row.assigned_to || ''}
+                      className="w-28 rounded border border-line px-1 py-1 text-[11px]"
+                    >
+                      <option value="">مسند لـ…</option>
+                      {admins.map((admin) => (
+                        <option key={admin.id} value={admin.id}>
+                          {admin.full_name || admin.phone}
+                        </option>
+                      ))}
+                    </select>
+                    <SubmitButton variant="ghost">حفظ</SubmitButton>
+                  </form>
                   {row.status !== 'fixing' ? (
                     <form action={setComplaintStatus}>
                       <input type="hidden" name="id" value={row.id} />
@@ -98,10 +134,14 @@ export default async function ComplaintsPage({ searchParams }) {
                     </form>
                   ) : null}
                   {row.status !== 'closed' ? (
-                    <form action={setComplaintStatus}>
+                    <form action={closeComplaint} className="flex flex-col gap-1">
                       <input type="hidden" name="id" value={row.id} />
-                      <input type="hidden" name="status" value="closed" />
-                      <SubmitButton>اتصلحت</SubmitButton>
+                      <input
+                        name="close_reason"
+                        placeholder="سبب الإغلاق"
+                        className="w-full rounded border border-line px-2 py-1.5 text-[11px]"
+                      />
+                      <SubmitButton confirmText="تقفل الشكوى دي؟">اتصلحت واتقفلت</SubmitButton>
                     </form>
                   ) : (
                     <form action={setComplaintStatus}>
