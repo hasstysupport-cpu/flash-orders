@@ -2,12 +2,14 @@
 // only the admin dashboard can approve it, which is what makes the admin panel
 // the thing that actually controls the platform.
 
+import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
+import LiveMap from '../../components/LiveMap';
 import { Txt } from '../../components/ui';
 import { createProviderApplication, getAreas, getCategories } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -29,6 +31,8 @@ export default function SellerJoin() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [point, setPoint] = useState(null);
+  const [locating, setLocating] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -45,8 +49,33 @@ export default function SellerJoin() {
     load();
   }, [load]);
 
+  // The shop's own coordinates, straight from the phone. A shop without them
+  // cannot be offered to a courier, so this is the one field that is not
+  // optional and the screen says why.
+  const takeLocation = async () => {
+    setLocating(true);
+    setError('');
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setError('محتاجين إذن الموقع علشان الطلبات توصل للمحل صح. اضغط «حدّد موقع المحل» وجرب تاني.');
+        return;
+      }
+      const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      setPoint({ lat: fix.coords.latitude, lng: fix.coords.longitude });
+    } catch {
+      setError('مقدرناش نجيب موقعك. اتأكد إن الموقع شغال في الموبايل وجرب تاني.');
+    } finally {
+      setLocating(false);
+    }
+  };
+
   const submit = async () => {
     if (!user?.id || !name.trim() || sending) return;
+    if (!point) {
+      setError('حدّد موقع المحل الأول — من غيره الطلبات مش هتوصل');
+      return;
+    }
     setSending(true);
     setError('');
     try {
@@ -58,6 +87,8 @@ export default function SellerJoin() {
         phone: phone.trim() || null,
         areaId,
         categoryId,
+        lat: point.lat,
+        lng: point.lng,
       });
       setDone(true);
     } catch (caught) {
@@ -179,6 +210,43 @@ export default function SellerJoin() {
           </View>
         </Field>
 
+        <Field label="موقع المحل">
+          <Txt size={11} color={COLORS.muted}>
+            بناخد موقع المحل من موبايلك، ومن غيره الطلبات مش هتوصل صح. لو الإذن مقفول، افتحه وجرب تاني.
+          </Txt>
+          {point ? (
+            <View style={{ gap: SPACE.sm }}>
+              <LiveMap
+                height={150}
+                markers={[{ lat: point.lat, lng: point.lng, label: name || 'المحل' }]}
+                center={point}
+                zoom={16}
+                interactive={false}
+              />
+              <Txt size={11} color={COLORS.ok}>
+                الموقع متسجل: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
+              </Txt>
+              <Pressable onPress={takeLocation} disabled={locating} testID="seller-location-retry">
+                <Txt size={11} color={COLORS.orange}>
+                  الموقع غلط؟ حدّده تاني
+                </Txt>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPress={takeLocation}
+              disabled={locating}
+              testID="seller-location"
+              style={styles.locationBtn}
+            >
+              <Icon name="location-sharp" size={15} color={COLORS.bg} />
+              <Txt size={13} weight="bold" color={COLORS.bg}>
+                {locating ? 'بنجيب موقعك…' : 'حدّد موقع المحل'}
+              </Txt>
+            </Pressable>
+          )}
+        </Field>
+
         {categories.length ? (
           <Field label="النوع">
             <View style={styles.chips}>
@@ -244,6 +312,15 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.md,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
+  locationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.orange,
+    borderRadius: RADIUS.md,
+    paddingVertical: 12,
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

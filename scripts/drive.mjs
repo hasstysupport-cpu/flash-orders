@@ -419,6 +419,14 @@ function customerPass() {
       back();
       sleep(1200);
     }
+    if (tapText('افتح متجر على فلاش', { label: 'seller-join-2', optional: true })) {
+      sleep(2200);
+      adb(['shell', 'input', 'swipe', '160', '520', '160', '220', '300'], { allowFail: true });
+      sleep(1200);
+      shot('19-seller-join-location');
+      back();
+      sleep(1000);
+    }
     if (tapText('سجّل طيار توصيل', { label: 'courier-join', optional: true })) {
       sleep(2500);
       shot('18-courier-join');
@@ -526,6 +534,22 @@ function sellerPass() {
   note(up ? 'seller dashboard is up' : 'seller dashboard never appeared');
   sleep(2500);
   shot('31-seller-dashboard');
+
+  // The reviewer needs the seller's working screens, not just the dashboard:
+  // the live orders list with the accept button, and the refuse action open.
+  adb(['shell', 'input', 'swipe', '160', '520', '160', '200', '300'], { allowFail: true });
+  sleep(1200);
+  shot('32-seller-orders');
+
+  const rejected = uiNodes().find((node) => (node.res || '').includes('reject-'));
+  if (rejected) {
+    adb(['shell', 'input', 'tap', String(rejected.x), String(rejected.y)]);
+    sleep(1800);
+    shot('33-seller-refuse-box');
+  } else {
+    note('no live order on the seller dashboard, so the refuse action was not shown');
+  }
+
   note(alive() ? 'app alive on the seller dashboard' : 'app DIED on the seller dashboard');
 }
 

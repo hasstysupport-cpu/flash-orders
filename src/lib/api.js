@@ -314,7 +314,7 @@ export function getMyProvider(ownerId) {
   );
 }
 
-export function createProviderApplication({ ownerId, type, name, bio, phone, areaId, categoryId, vehicleType }) {
+export function createProviderApplication({ ownerId, type, name, bio, phone, areaId, categoryId, vehicleType, lat, lng }) {
   return run(
     supabase
       .from('providers')
@@ -327,6 +327,11 @@ export function createProviderApplication({ ownerId, type, name, bio, phone, are
         area_id: areaId,
         category_id: categoryId,
         vehicle_type: vehicleType ?? null,
+        lat: lat ?? null,
+        lng: lng ?? null,
+        // where the location came from matters to the panel: a seller's own
+        // device fix is not the same as an admin typing coordinates in
+        location_source: lat != null && lng != null ? 'seller_device' : null,
         status: 'pending',
       })
       .select()
