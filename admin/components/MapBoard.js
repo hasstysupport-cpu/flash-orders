@@ -49,6 +49,7 @@ const STYLE = `
   font-family:Almarai,system-ui,sans-serif;font-weight:800;font-size:12px;border-radius:999px;
   display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .leaflet-tooltip.flash-area-label{opacity:1!important}
+.flash-credit{background:rgba(10,10,11,.78);color:#c9c9d1;border:1px solid #3a3a44;border-radius:6px;padding:2px 6px;font-size:10px;direction:rtl}
 `;
 
 function loadScript(src) {
@@ -151,8 +152,17 @@ export default function MapBoard({ data }) {
 
         L.tileLayer(TILES, {
           maxZoom: 19,
-          attribution: '&copy; Esri, HERE, Garmin, OpenStreetMap contributors',
+          attribution:
+            'الصور &copy; Esri, HERE, Garmin — حدود المناطق المرسومة &copy; مساهمو OpenStreetMap، ODbL 1.0',
         }).addTo(map);
+
+        const credit = L.control({ position: 'bottomleft' });
+        credit.onAdd = () => {
+          const box = L.DomUtil.create('div', 'flash-credit');
+          box.innerHTML = 'حدود المناطق: © مساهمو OpenStreetMap (ODbL 1.0) — الصور: Esri';
+          return box;
+        };
+        credit.addTo(map);
 
         const style = document.createElement('style');
         style.textContent = STYLE;
