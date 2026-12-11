@@ -12,7 +12,8 @@ import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Loading, Stars, Txt } from '../../components/ui';
 import ComplaintButton from '../../components/ComplaintButton';
-import { getProvider } from '../../lib/api';
+import { getAddresses, getProvider, getShopEta } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { useCart } from '../../lib/cart';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 
@@ -21,8 +22,31 @@ export default function VendorScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const cart = useCart();
+  const { profile } = useAuth();
 
   const [shop, setShop] = useState(null);
+  const [eta, setEta] = useState(null);
+
+  // Shop prep plus the ride from this shop to the address the customer saved.
+  // No address means no minutes: the screen shows the fee and stays quiet.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (!shop?.id || !profile?.id) return;
+      try {
+        const rows = await getAddresses(profile.id);
+        const address = (rows || []).find((row) => row.is_default) || (rows || [])[0];
+        if (!address?.area_id) return;
+        const value = await getShopEta(shop.id, address.area_id);
+        if (alive) setEta(value);
+      } catch {
+        // a missing estimate is not an error worth a message
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [shop?.id, profile?.id]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -102,6 +126,14 @@ export default function VendorScreen() {
           ) : null}
 
           <View style={styles.facts}>
+            {eta ? (
+              <View style={styles.fact}>
+                <Icon name="time-outline" size={15} color={COLORS.orange} />
+                <Txt size={12} color={COLORS.ink}>
+                  {eta.min}–{eta.max} دقيقة
+                </Txt>
+              </View>
+            ) : null}
             <View style={styles.fact}>
               <Icon name="bicycle-outline" size={15} color={COLORS.orange} />
               <Txt size={12} color={COLORS.ink}>

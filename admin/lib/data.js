@@ -4,9 +4,10 @@
 
 import { createAdminClient } from './supabase/server';
 
-// A failed query must never look like an empty list. Two screens tonight showed
-// «مفيش ...» while the rows were there and the query had been refused; the panel
-// read as empty instead of broken. Every read goes through here and throws.
+// A failed query must never look like an empty list: two screens tonight showed
+// «مفيش ...» while the rows were there and the query had been refused. Reads go
+// through here and throw, so the panel's error boundary can say the screen is
+// broken instead of quiet.
 async function read(query, fallback = []) {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -53,8 +54,7 @@ export async function lastSevenDays() {
   const since = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000);
   since.setHours(0, 0, 0, 0);
 
-  return read(
-supabase
+  const { data } = await supabase
     .from('orders')
     .select('created_at, total')
     .gte('created_at', since.toISOString())
@@ -89,8 +89,8 @@ export async function listProviders({ type, status } = {}) {
   if (status) query = query.eq('status', status);
 
   const { data, error } = await query;
-  if (error) throw new Error(error.message),
-  );
+  if (error) throw new Error(error.message);
+  return data || [];
 }
 
 export async function getProviderDetail(id) {
@@ -194,9 +194,7 @@ export async function listCategories() {
 
 export async function botStatus() {
   const supabase = createAdminClient();
-  return read(
-supabase.from('bot_status').select('id, heartbeat, info').eq('id', 1).maybeSingle();
-  return data || null;
+  return read(supabase.from('bot_status').select('id, heartbeat, info').eq('id', 1).maybeSingle(), null);
 }
 
 export async function tokenCounts() {
@@ -212,8 +210,8 @@ export async function listPromos() {
     .select('id, title, subtitle, kicker, image_url, icon, bg_color, target_type, target_id, target_path, active, sort, starts_at, ends_at, created_at')
     .order('sort');
 
-  if (error) throw new Error(error.message),
-  );
+  if (error) throw new Error(error.message);
+  return data || [];
 }
 
 // Everything a banner is allowed to point at, so the panel can offer real
@@ -420,9 +418,7 @@ export async function listComplaints(status) {
     .order('created_at', { ascending: false })
     .limit(200);
   if (status) query = query.eq('status', status);
-  return read(
-query,
-  );
+  return read(query);
 }
 
 // --- support inbox ---------------------------------------------------------
@@ -432,11 +428,11 @@ query,
 export async function listSupportTickets() {
   const supabase = createAdminClient();
   return read(
-supabase
-    .from('support_tickets')
-    .select('id, user_id, order_id, subject, status, created_at, updated_at, profiles(full_name, phone, role)')
-    .order('updated_at', { ascending: false })
-    .limit(100),
+    supabase
+      .from('support_tickets')
+      .select('id, user_id, order_id, subject, status, created_at, updated_at, profiles!support_tickets_user_id_fkey(full_name, phone, role)')
+      .order('updated_at', { ascending: false })
+      .limit(100),
   );
 }
 
@@ -444,11 +440,11 @@ export async function listSupportMessages(ticketIds) {
   if (!ticketIds?.length) return [];
   const supabase = createAdminClient();
   return read(
-supabase
-    .from('support_messages')
-    .select('id, ticket_id, sender_role, body, photo_url, created_at')
-    .in('ticket_id', ticketIds)
-    .order('created_at'),
+    supabase
+      .from('support_messages')
+      .select('id, ticket_id, sender_role, body, photo_url, created_at')
+      .in('ticket_id', ticketIds)
+      .order('created_at'),
   );
 }
 
@@ -459,19 +455,59 @@ supabase
 
 export async function listSettings() {
   const supabase = createAdminClient();
-  return read(
-supabase.from('app_settings').select('key, value, label, unit, updated_at').order('key'),
-  );
+  return read(supabase.from('app_settings').select('key, value, label, unit, updated_at').order('key'));
 }
 
 // Who can own a complaint. The panel shows these names in the assign list.
 export async function listAdmins() {
   const supabase = createAdminClient();
   return read(
-supabase
-    .from('profiles')
-    .select('id, full_name, phone')
-    .eq('role', 'admin')
-    .order('full_name'),
+    supabase.from('profiles').select('id, full_name, phone').eq('role', 'admin').order('full_name'),
   );
+}
+
+// One order, with the pieces the admin needs to answer «طلب رقم كذا فين؟»:
+// items, the full address, who has it, and every status change with its time.
+export async function getOrderDetail(id) {
+  const supabase = createAdminClient();
+  const order = await read(
+    supabase
+      .from('orders')
+      .select(
+        'id, status, subtotal, delivery_fee, total, discount, promo_code, payment, address_note, created_at, updated_at, cancelled_at, cancel_reason, rejected_at, reject_reason, confirmed_at, disputed_at, dispute_reason, courier_taken_at, picked_up_at, delivered_at, collected_total, commission_percent, commission_amount, customer:profiles!orders_customer_id_fkey(full_name, phone), providers!orders_provider_id_fkey(name, phone), couriers:providers!orders_courier_id_fkey(name, phone), areas(name), order_items(title, price, qty)',
+      )
+      .eq('id', id)
+      .maybeSingle(),
+    null,
+  );
+  if (!order) return null;
+
+  const events = await read(
+    supabase
+      .from('order_events')
+      .select('id, status, note, actor, created_at')
+      .eq('order_id', id)
+      .order('created_at'),
+  );
+
+  return { order, events };
+}
+
+// Filtering the orders list: status, a shop name, and an order number.
+export async function listOrdersFiltered({ status, shop, number } = {}) {
+  const supabase = createAdminClient();
+  let query = supabase
+    .from('orders')
+    .select('id, status, total, payment, address_note, created_at, providers!orders_provider_id_fkey(name), areas(name), couriers:providers!orders_courier_id_fkey(name)')
+    .order('created_at', { ascending: false })
+    .limit(200);
+
+  if (status) query = query.eq('status', status);
+  if (number) query = query.eq('id', number);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+
+  const rows = data || [];
+  if (!shop) return rows;
+  return rows.filter((row) => (row.providers?.name || '').includes(shop));
 }

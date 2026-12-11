@@ -1126,3 +1126,25 @@ export async function uploadComplaintPhoto(userId, uri) {
   const { data } = await supabase.storage.from('complaints').createSignedUrl(path, 60 * 60 * 24 * 30);
   return data?.signedUrl || null;
 }
+
+// --- delivery estimates -----------------------------------------------------
+// The minutes come from a distance the database can measure and the speed of the
+// vehicle that will carry the order. When there is no distance, the call returns
+// nothing and the screens show the fee only, instead of a number nobody earned.
+export async function getShopEta(providerId, areaId) {
+  if (!providerId || !areaId) return null;
+  const { data, error } = await supabase.rpc('shop_eta_for_area', { p_shop: providerId, p_area: areaId });
+  if (error) return null;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || row.minutes_min == null) return null;
+  return { min: row.minutes_min, max: row.minutes_max, km: Number(row.distance_km || 0) };
+}
+
+export async function getOrderEta(orderId) {
+  if (!orderId) return null;
+  const { data, error } = await supabase.rpc('order_eta', { p_order: orderId });
+  if (error) return null;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || row.minutes_min == null) return null;
+  return { min: row.minutes_min, max: row.minutes_max, km: Number(row.distance_km || 0), vehicle: row.vehicle };
+}

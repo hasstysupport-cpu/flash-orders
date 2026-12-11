@@ -16,7 +16,7 @@ import { useWindowDimensions } from 'react-native';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Stars, Txt } from '../../components/ui';
-import { getAddresses, getProviders, unreadNotifications } from '../../lib/api';
+import { getAddresses, getProviders, getShopEta, unreadNotifications } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE, VERTICALS } from '../../lib/constants';
 
@@ -27,6 +27,7 @@ export default function HomeScreen() {
 
   const [vertical, setVertical] = useState('restaurant');
   const [defaultAddress, setDefaultAddress] = useState(null);
+  const [eta, setEta] = useState(null);
   const { width } = useWindowDimensions();
   const narrow = width < 360;
   const [search, setSearch] = useState('');
@@ -51,6 +52,24 @@ export default function HomeScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const shop = open[0];
+    const areaId = defaultAddress?.area_id;
+    if (!shop || !areaId) {
+      setEta(null);
+      return;
+    }
+    let alive = true;
+    getShopEta(shop.id, areaId)
+      .then((value) => {
+        if (alive) setEta(value);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open, defaultAddress?.area_id]);
 
   // The unread count comes from the notifications table, which the database
   // writes on every order change, so the bell is never a guess.
@@ -113,9 +132,11 @@ export default function HomeScreen() {
               </Txt>
               <Icon name="chevron-down" size={13} color={COLORS.muted} />
             </View>
-            {cheapestFee !== null ? (
+            {cheapestFee !== null || eta ? (
               <Txt size={10} color={COLORS.muted} numberOfLines={1}>
-                رسوم التوصيل من {cheapestFee} ج
+                {eta ? `${eta.min}–${eta.max} دقيقة` : ''}
+                {eta && cheapestFee !== null ? ' • ' : ''}
+                {cheapestFee !== null ? `رسوم من ${cheapestFee} ج` : ''}
               </Txt>
             ) : null}
           </View>

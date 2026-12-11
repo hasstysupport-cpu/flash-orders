@@ -12,7 +12,7 @@ import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { Loading, Txt } from '../../components/ui';
 import ComplaintButton from '../../components/ComplaintButton';
-import { cancelOrder, customerConfirmOrder, customerDisputeOrder, getCourierPublic, getDriverLocation, getOrderFull } from '../../lib/api';
+import { cancelOrder, customerConfirmOrder, customerDisputeOrder, getCourierPublic, getDriverLocation, getOrderEta, getOrderFull } from '../../lib/api';
 import { COLORS, ORDER_STATUS_LABEL, ORDER_STEPS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDateTime } from '../../lib/format';
 
@@ -37,6 +37,19 @@ export default function OrderScreen() {
   const [courierPoint, setCourierPoint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [eta, setEta] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    getOrderEta(orderId)
+      .then((value) => {
+        if (alive) setEta(value);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [orderId]);
 
   const load = useCallback(async () => {
     try {
@@ -148,6 +161,11 @@ export default function OrderScreen() {
             <Txt size={12} color={COLORS.muted} style={{ marginTop: 4 }}>
               {order.providers?.name} · {formatDateTime(order.created_at)}
             </Txt>
+            {eta ? (
+              <Txt size={12} weight="semi" color={COLORS.ok} style={{ marginTop: 4 }} testID="order-eta">
+                {eta.min}–{eta.max} دقيقة · {eta.km} كم
+              </Txt>
+            ) : null}
           </View>
 
           <View style={styles.card}>
