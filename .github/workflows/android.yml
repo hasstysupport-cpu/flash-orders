@@ -23,6 +23,14 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: gradle-${{ runner.os }}-
+      # The Supabase URL and its publishable key are build-time inputs, not
+      # files in the repository: the app inlines them at bundle time, so the
+      # build writes them here from the repo's secrets.
+      - name: write the build-time env
+        run: |
+          printf 'EXPO_PUBLIC_SUPABASE_URL=%s\n' "${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}" > .env
+          printf 'EXPO_PUBLIC_SUPABASE_ANON_KEY=%s\n' "${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}" >> .env
+          echo "env written for $(wc -l < .env) variables"
       - name: install
         run: npm install --no-audit --no-fund
       - name: prebuild
