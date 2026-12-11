@@ -15,8 +15,10 @@ import {
   getEarnings,
   getMyPlan,
   getMyProvider,
+  getPlans,
   getProviderListings,
   getProviderOrders,
+  setMyPlan,
   setOrderStatus,
   updateMyProvider,
   upsertListing,
@@ -41,6 +43,7 @@ export default function SellerDashboard() {
   const [items, setItems] = useState([]);
   const [earnings, setEarnings] = useState([]);
   const [plan, setPlan] = useState(null);
+  const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -56,16 +59,18 @@ export default function SellerDashboard() {
         return;
       }
       setShop(provider);
-      const [orderRows, itemRows, doneRows, planRow] = await Promise.all([
+      const [orderRows, itemRows, doneRows, planRow, planRows] = await Promise.all([
         getProviderOrders(provider.id),
         getProviderListings(provider.id),
         getEarnings(provider.id),
         getMyPlan(provider.id).catch(() => null),
+        getPlans().catch(() => []),
       ]);
       setOrders(orderRows || []);
       setItems(itemRows || []);
       setEarnings(doneRows || []);
       setPlan(planRow?.plans || null);
+      setPlans(planRows || []);
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -209,24 +214,55 @@ export default function SellerDashboard() {
           </Txt>
         </Pressable>
 
-        {plan ? (
-          <View style={styles.planCard}>
-            <Icon name="card-outline" size={16} color={COLORS.orange} />
-            <View style={{ flex: 1 }}>
-              <Txt size={13} weight="semi">
-                {plan.name}
-              </Txt>
-              <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
-                {plan.period === 'month'
-                  ? `${Number(plan.price)} ج كل شهر`
-                  : `${Number(plan.commission_pct)}% على كل طلب مكتمل`}
-              </Txt>
-            </View>
-            <Txt size={11} color={COLORS.faint}>
-              {PLAN_LABEL[plan.code] ? '' : ''}
-            </Txt>
-          </View>
-        ) : null}
+        <View style={styles.sectionHead}>
+          <Txt size={16} weight="bold">
+            إزاي تدفع لفلاش
+          </Txt>
+          <Txt size={11} color={COLORS.muted}>
+            {plan ? plan.name : 'اختار خطة'}
+          </Txt>
+        </View>
+
+        {plans.map((row) => {
+          const active = plan?.code === row.code;
+          return (
+            <Pressable
+              key={row.id}
+              disabled={busy}
+              onPress={async () => {
+                setBusy(true);
+                try {
+                  await setMyPlan(shop.id, row.id);
+                  await load();
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              style={[styles.planOption, active && styles.planOptionActive]}
+            >
+              <View style={[styles.radio, active && styles.radioActive]}>
+                {active ? <Icon name="checkmark" size={12} color={COLORS.bg} /> : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Txt size={13} weight="semi">
+                  {row.name}
+                </Txt>
+                <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+                  {row.period === 'month'
+                    ? `${Number(row.price)} ج كل شهر، من غير عمولة`
+                    : `${Number(row.commission_pct)}% على كل طلب مكتمل، من غير اشتراك`}
+                </Txt>
+              </View>
+            </Pressable>
+          );
+        })}
+
+        <View style={styles.note}>
+          <Icon name="information-circle-outline" size={14} color={COLORS.muted} />
+          <Txt size={11} color={COLORS.muted} style={{ flex: 1, lineHeight: 18 }}>
+            فلوس الطلب بتتقبض كاش من العميل، وفلاش مش بتمسكها. اللي بتدفعه هنا هو مقابل إنك معروض على المنصة بس.
+          </Txt>
+        </View>
 
         <View style={styles.sectionHead}>
           <Txt size={16} weight="bold">
@@ -357,6 +393,28 @@ const styles = StyleSheet.create({
     padding: SPACE.lg,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  planOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    padding: SPACE.lg,
+  },
+  planOptionActive: { borderColor: COLORS.orange, backgroundColor: COLORS.raised },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioActive: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
+  note: { flexDirection: 'row', gap: SPACE.sm, alignItems: 'flex-start' },
   planCard: {
     flexDirection: 'row',
     alignItems: 'center',

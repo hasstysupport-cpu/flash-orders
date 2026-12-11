@@ -48,6 +48,10 @@ export default function HomeScreen() {
   }, [load]);
 
   const open = useMemo(() => rows.filter((row) => row.is_open), [rows]);
+  const cheapest = useMemo(() => {
+    const fees = open.map((row) => Number(row.delivery_fee || 0)).filter((fee) => fee >= 0);
+    return fees.length ? Math.min(...fees) : null;
+  }, [open]);
   const featured = open[0] || rows[0] || null;
   const rest = useMemo(() => rows.filter((row) => row.id !== featured?.id), [rows, featured]);
 
@@ -114,6 +118,35 @@ export default function HomeScreen() {
           })}
         </ScrollView>
 
+        <View style={styles.statsStrip}>
+          <View style={styles.statCell}>
+            <Txt size={17} weight="bold" color={COLORS.orange}>
+              {open.length}
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              فاتح دلوقتي
+            </Txt>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCell}>
+            <Txt size={17} weight="bold">
+              {cheapest === null ? '—' : `${cheapest} ج`}
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              أرخص توصيل
+            </Txt>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCell}>
+            <Txt size={17} weight="bold">
+              {rows.length}
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              في القسم ده
+            </Txt>
+          </View>
+        </View>
+
         {error ? (
           <View style={styles.errorCard}>
             <Txt size={13} color={COLORS.danger}>
@@ -162,9 +195,12 @@ export default function HomeScreen() {
         ) : null}
 
         <View style={styles.sectionHead}>
-          <Txt size={17} weight="bold">
-            {VERTICALS.find((item) => item.key === vertical)?.label} قريبة منك
-          </Txt>
+          <View style={styles.sectionTitle}>
+            <View style={styles.accentBar} />
+            <Txt size={17} weight="bold">
+              {VERTICALS.find((item) => item.key === vertical)?.label} قريبة منك
+            </Txt>
+          </View>
           <Txt size={12} color={COLORS.muted}>
             {loading ? 'بنجهّز...' : `${rows.length} متاح`}
           </Txt>
@@ -323,6 +359,21 @@ const styles = StyleSheet.create({
   },
   heroMeta: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: 6 },
   dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: COLORS.faint },
+  statsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: SPACE.lg,
+    marginTop: SPACE.xs,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    paddingVertical: SPACE.md,
+  },
+  statCell: { flex: 1, alignItems: 'center', gap: 2 },
+  statDivider: { width: 1, height: 26, backgroundColor: COLORS.line },
+  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  accentBar: { width: 4, height: 18, borderRadius: 2, backgroundColor: COLORS.orange },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -25,34 +25,38 @@ export default async function PlansPage() {
         <Stat label="متاجر من غير خطة" value={unassigned} hint="بيظهرولها عمولة افتراضية" />
       </div>
 
-      <Table head={['الخطة', 'الكود', 'السعر', 'الدورة', 'نسبة العمولة', 'عدد المتاجر', 'حفظ']}>
+      <Table head={['الخطة', 'الكود', 'الدورة', 'السعر والعمولة', 'عدد المتاجر']}>
         {plans.length === 0 ? (
-          <EmptyRow colSpan={7}>مفيش خطط</EmptyRow>
+          <EmptyRow colSpan={5}>مفيش خطط</EmptyRow>
         ) : (
           plans.map((plan) => (
             <tr key={plan.id}>
               <td className="font-semibold">{plan.name}</td>
               <td className="text-xs text-muted">{plan.code}</td>
+              <td className="text-xs text-muted">{plan.period === 'month' ? 'كل شهر' : 'كل طلب'}</td>
               <td>
-                <form action={savePlan} className="flex items-center gap-2">
+                <form action={savePlan} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="id" value={plan.id} />
-                  <input
-                    name="price"
-                    defaultValue={Number(plan.price)}
-                    className="w-24 rounded-lg border border-line bg-paper px-2 py-1 text-sm"
-                  />
-                  <input
-                    name="commission_pct"
-                    defaultValue={Number(plan.commission_pct)}
-                    className="w-20 rounded-lg border border-line bg-paper px-2 py-1 text-sm"
-                  />
+                  <label className="flex items-center gap-1 text-[11px] text-muted">
+                    السعر
+                    <input
+                      name="price"
+                      defaultValue={Number(plan.price)}
+                      className="w-20 rounded-lg border border-line bg-paper px-2 py-1 text-sm"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1 text-[11px] text-muted">
+                    العمولة %
+                    <input
+                      name="commission_pct"
+                      defaultValue={Number(plan.commission_pct)}
+                      className="w-16 rounded-lg border border-line bg-paper px-2 py-1 text-sm"
+                    />
+                  </label>
                   <SubmitButton>حفظ</SubmitButton>
                 </form>
               </td>
-              <td className="text-xs text-muted">{plan.period === 'month' ? 'كل شهر' : 'كل طلب'}</td>
-              <td className="text-xs text-muted">{Number(plan.commission_pct)}%</td>
-              <td className="text-xs text-muted">{plan.sellers}</td>
-              <td />
+              <td className="text-xs text-muted">{plan.sellers} متجر</td>
             </tr>
           ))
         )}
