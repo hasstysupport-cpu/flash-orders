@@ -1,11 +1,138 @@
-// One icon set for the whole app: Ionicons, which ships inside
-// @expo/vector-icons with its font files bundled, so nothing is fetched at
-// runtime and the icons look the same offline.
+// One icon set for the whole app: Lucide, the set he picked from the sample
+// sheet. Same family in the admin (lucide-react), so the two surfaces cannot
+// grow two drawing styles.
 //
-// The database stores a slug per category (cart, flame, wrench...). Those slugs
-// are mapped here once, so the catalogue can change without touching the app.
+// The screens were written against the old Ionicons names. Rather than sweep
+// every call site, the old names are mapped here once; a screen asks for a
+// name, this file decides which Lucide glyph draws it. Stroke width follows the
+// size: thinner at 24 and up, a touch heavier at 14-16 so small icons stay legible.
+//
+// Icon sizes come from the tokens (ICON.xs 12, sm 16, md 20, lg 24, xl 32).
 
-import { Ionicons } from '@expo/vector-icons';
+import {
+  Bike,
+  Briefcase,
+  Building2,
+  Calculator,
+  Camera,
+  Car,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  CircleX,
+  Clock,
+  CreditCard,
+  FileText,
+  Flame,
+  FlaskConical,
+  Globe,
+  Hammer,
+  Home,
+  Info,
+  Locate,
+  Map,
+  MapPin,
+  Navigation,
+  Package,
+  Pencil,
+  PersonStanding,
+  Phone,
+  Plus,
+  Receipt,
+  School,
+  Search,
+  Settings,
+  ShieldCheck,
+  ShoppingBasket,
+  ShoppingCart,
+  Snowflake,
+  Star,
+  Store,
+  Tag,
+  Trash2,
+  User,
+  UserMinus,
+  UtensilsCrossed,
+  Wrench,
+} from 'lucide-react-native';
+
+// Old name -> Lucide component. Keep this the only place a name is decided.
+const MAP = {
+  search: Search,
+  add: Plus,
+  remove: Pencil,
+  close: CircleX,
+
+  'chevron-back': ChevronLeft,
+  'chevron-forward': ChevronRight,
+  'chevron-down': ChevronDown,
+
+  home: Home,
+  'home-outline': Home,
+  receipt: Receipt,
+  'receipt-outline': Receipt,
+  person: User,
+  'person-outline': User,
+  'people-outline': PersonStanding,
+  account: User,
+
+  'cart-outline': ShoppingCart,
+  'basket-outline': ShoppingBasket,
+  'storefront-outline': Store,
+  'fast-food-outline': UtensilsCrossed,
+  'restaurant-outline': UtensilsCrossed,
+  'cafe-outline': UtensilsCrossed,
+
+  'construct-outline': Wrench,
+  'build-outline': Wrench,
+  'hammer-outline': Hammer,
+  'settings-outline': Settings,
+  'snow-outline': Snowflake,
+  'flask-outline': FlaskConical,
+  'calculator-outline': Calculator,
+  'globe-outline': Globe,
+  'school-outline': School,
+  'book-outline': FileText,
+  'text-outline': FileText,
+
+  'car-outline': Car,
+  'car-sport-outline': Car,
+  'bicycle': Bike,
+  'bicycle-outline': Bike,
+  'navigate-outline': Navigation,
+  'location-outline': MapPin,
+  'location-sharp': MapPin,
+  'map-outline': Map,
+  locate: Locate,
+
+  'pricetag': Tag,
+  'pricetag-outline': Tag,
+  'flame': Flame,
+  'flame-outline': Flame,
+  'star': Star,
+  'star-outline': Star,
+  'checkmark': Check,
+  'checkmark-circle': CheckCircle2,
+  'close-circle-outline': CircleX,
+  'information-circle-outline': Info,
+  'shield-checkmark-outline': ShieldCheck,
+  'person-remove-outline': UserMinus,
+  'trash-outline': Trash2,
+  'camera-outline': Camera,
+  'cash-outline': CreditCard,
+  'call': Phone,
+  'phone-portrait-outline': Phone,
+  'document-text-outline': FileText,
+  'time-outline': Clock,
+  'cube-outline': Package,
+  'briefcase-outline': Briefcase,
+  'business-outline': Building2,
+  'shirt-outline': Package,
+  'viewport': Map,
+};
 
 export const CATEGORY_ICONS = {
   cart: 'cart-outline',
@@ -17,11 +144,11 @@ export const CATEGORY_ICONS = {
   pot: 'restaurant-outline',
   cup: 'cafe-outline',
   wrench: 'build-outline',
-  bolt: 'flash-outline',
+  bolt: 'flame-outline',
   hammer: 'hammer-outline',
   gear: 'settings-outline',
   snow: 'snow-outline',
-  brush: 'brush-outline',
+  brush: 'hammer-outline',
   sum: 'calculator-outline',
   book: 'book-outline',
   abc: 'text-outline',
@@ -45,6 +172,16 @@ export function typeIcon(type) {
   return TYPE_ICONS[type] || 'cube-outline';
 }
 
-export default function Icon({ name, size = 18, color = '#6b7280', style }) {
-  return <Ionicons name={name} size={size} color={color} style={style} />;
+// Lucide is a stroke set: 1.9 at the sizes we use, lighter at 24 and above so a
+// large icon does not read as a heavy blob.
+function strokeFor(size) {
+  if (size >= 28) return 1.6;
+  if (size >= 24) return 1.75;
+  if (size >= 18) return 1.9;
+  return 2;
+}
+
+export default function Icon({ name, size = 18, color = '#A3A3AB', style, strokeWidth }) {
+  const Glyph = MAP[name] || Circle;
+  return <Glyph size={size} color={color} strokeWidth={strokeWidth ?? strokeFor(size)} style={style} />;
 }

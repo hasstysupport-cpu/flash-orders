@@ -71,6 +71,29 @@ Three button sizes — `sm` 40 high, `md` 48, `lg` 52 — with radius 10/12/12, 
 sizes the big delivery apps use for their primary action. Elevation is `e0` to
 `e3`, dark shadows only, because the app is black.
 
+## Icons
+
+One set: **Lucide** — `lucide-react-native` in the app, `lucide-react` in the
+admin. Sizes come from the tokens: `ICON.xs` 12, `sm` 16, `md` 20, `lg` 24,
+`xl` 32. Stroke width follows the size so a big icon does not read as a heavy
+blob: 2.0 at 16 and below, 1.9 at 18-20, 1.75 at 24, 1.6 at 28 and up.
+
+`src/components/Icon.js` is the only place an icon name is decided. Screens ask
+for a name; that file maps it to the Lucide glyph, so a second set cannot creep
+in. The names in use:
+
+`search`, `add`, `remove`, `close`, `chevron-back`, `chevron-forward`,
+`chevron-down`, `home`, `receipt`, `person`, `people`, `cart`, `basket`, `store`,
+`fast-food`, `restaurant`, `cafe`, `construct`, `build`, `hammer`, `settings`,
+`snow`, `flask`, `calculator`, `globe`, `school`, `book`, `text`, `car`,
+`bicycle`, `navigate`, `location`, `map`, `locate`, `pricetag`, `flame`, `star`,
+`checkmark`, `checkmark-circle`, `close-circle`, `information-circle`,
+`shield-checkmark`, `person-remove`, `trash`, `camera`, `cash`, `call`,
+`document-text`, `time`, `cube`, `briefcase`, `business`.
+
+Adding an icon means adding its name to that map. Importing an icon component
+directly in a screen is how two sets start.
+
 ## Rules
 
 1. No hex value in a component. Import from the tokens.
