@@ -387,6 +387,18 @@ export default function SellerDashboard() {
         }) : null}
 
         <View style={styles.linksRow}>
+          <Pressable onPress={() => router.push('/seller/orders')} testID="seller-orders" style={styles.linkCard}>
+            <Icon name="receipt-outline" size={16} color={COLORS.orange} />
+            <Txt size={12} weight="semi">
+              كل الطلبات
+            </Txt>
+          </Pressable>
+          <Pressable onPress={() => router.push('/seller/customers')} testID="seller-customers" style={styles.linkCard}>
+            <Icon name="people-outline" size={16} color={COLORS.orange} />
+            <Txt size={12} weight="semi">
+              عملاء المحل
+            </Txt>
+          </Pressable>
           <Pressable onPress={() => router.push('/seller/settings')} testID="seller-settings" style={styles.linkCard}>
             <Icon name="settings-outline" size={16} color={COLORS.orange} />
             <Txt size={12} weight="semi">

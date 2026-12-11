@@ -123,6 +123,13 @@ export default function AccountScreen() {
               hint="كل طلب وحالته"
               onPress={() => router.push('/orders')}
             />
+            <View style={styles.divider} />
+            <LinkRow
+              icon="chat-outline"
+              label="المحادثات"
+              hint="رسائلك مع المحلات"
+              onPress={() => router.push('/conversations')}
+            />
           </View>
 
           <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>

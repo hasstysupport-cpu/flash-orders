@@ -22,6 +22,36 @@ export async function setProviderStatus(formData) {
   revalidatePath('/dashboard');
 }
 
+// A shop that never gave its location from the device (or gave a wrong one) is
+// placed here. The source is written too, so the map can tell a confirmed
+// device fix from a position an admin set by hand.
+export async function saveProviderLocation(formData) {
+  const id = String(formData.get('id') || '');
+  const lat = Number(formData.get('lat'));
+  const lng = Number(formData.get('lng'));
+
+  if (!id) return;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+
+  const supabase = createAdminClient();
+  const session = await createClient();
+  const { data: signedIn } = await session.auth.getUser();
+
+  await supabase
+    .from('providers')
+    .update({ lat, lng, location_source: 'admin' })
+    .eq('id', id);
+
+  await supabase.from('admin_audit').insert({
+    actor_id: signedIn?.user?.id || null,
+    action: 'provider_location_set',
+    note: `${id} -> ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+  });
+
+  revalidatePath(`/providers/${id}`);
+  revalidatePath('/map');
+}
+
 // --- plans -----------------------------------------------------------------
 
 export async function savePlan(formData) {

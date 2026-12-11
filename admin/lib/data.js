@@ -98,7 +98,7 @@ export async function getProviderDetail(id) {
 
   const { data: provider } = await supabase
     .from('providers')
-    .select('id, name, type, status, bio, phone, rating, rating_count, is_open, is_bot, delivery_fee, min_order, base_price, created_at, areas(name), categories(name)')
+    .select('id, name, type, status, bio, phone, rating, rating_count, is_open, is_bot, delivery_fee, min_order, base_price, lat, lng, location_source, created_at, areas(name), categories(name)')
     .eq('id', id)
     .maybeSingle();
 

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { setProviderStatus } from '@/app/actions/admin';
+import { saveProviderLocation, setProviderStatus } from '@/app/actions/admin';
 import SubmitButton from '@/components/SubmitButton';
 import { Badge, Card, EmptyRow, Table } from '@/components/ui';
 import { getProviderDetail } from '@/lib/data';
@@ -29,6 +29,51 @@ export default async function ProviderDetailPage({ params }) {
       <Link href="/providers" className="text-xs text-accent">
         ← رجوع للقائمة
       </Link>
+
+      <Card>
+        <h2 className="mb-2 text-sm font-bold">موقع المحل</h2>
+        {provider.lat && provider.lng ? (
+          <p className="mb-2 text-xs text-muted" dir="ltr">
+            {Number(provider.lat).toFixed(5)}, {Number(provider.lng).toFixed(5)} —{' '}
+            {provider.location_source === 'device'
+              ? 'اتاخد من موبايل صاحب المحل'
+              : provider.location_source === 'admin'
+                ? 'محدَّد من الإدارة'
+                : 'مصدر غير معروف'}
+          </p>
+        ) : (
+          <p className="mb-2 text-xs text-red-600">
+            المحل مش متسجل له موقع، وده بيمنع حساب مسافة التوصيل.
+          </p>
+        )}
+        <form action={saveProviderLocation} className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="id" value={provider.id} />
+          <label className="flex flex-col gap-1 text-xs">
+            خط العرض
+            <input
+              name="lat"
+              defaultValue={provider.lat ?? ''}
+              inputMode="decimal"
+              className="w-32 rounded-lg border border-line bg-card px-2 py-1.5 text-xs"
+              dir="ltr"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            خط الطول
+            <input
+              name="lng"
+              defaultValue={provider.lng ?? ''}
+              inputMode="decimal"
+              className="w-32 rounded-lg border border-line bg-card px-2 py-1.5 text-xs"
+              dir="ltr"
+            />
+          </label>
+          <SubmitButton>احفظ الموقع</SubmitButton>
+          <Link href="/map" className="text-xs text-accent">
+            أو حدده على الخريطة
+          </Link>
+        </form>
+      </Card>
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">

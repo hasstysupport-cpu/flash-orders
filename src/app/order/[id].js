@@ -266,6 +266,17 @@ export default function OrderScreen() {
           </View>
 
           <Pressable
+            onPress={() => router.push(`/conversation/${order.provider_id}?orderId=${order.id}`)}
+            testID="order-chat"
+            style={styles.problemLink}
+          >
+            <Icon name="chat-outline" size={14} color={COLORS.orange} />
+            <Txt size={12} color={COLORS.orange}>
+              كلّم المحل
+            </Txt>
+          </Pressable>
+
+          <Pressable
             onPress={() => router.push(`/complaints?screen=${encodeURIComponent(`/order/${order.id}`)}`)}
             testID="order-complaint"
             style={styles.problemLink}

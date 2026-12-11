@@ -343,6 +343,141 @@ export function updateMyProvider(id, patch) {
   return run(supabase.from('providers').update(patch).eq('id', id).select().maybeSingle());
 }
 
+// Everything the shop has ever been asked for, live and finished, with the
+// customer on it so the seller can see who he is serving.
+export function getSellerOrders(providerId) {
+  return run(
+    supabase
+      .from('orders')
+      .select(
+        'id, status, total, delivery_fee, collected_total, address_note, created_at, customer_id,' +
+          ' profiles!orders_customer_id_fkey(full_name, phone),' +
+          ' order_items(title, qty, price)',
+      )
+      .eq('provider_id', providerId)
+      .order('created_at', { ascending: false })
+      .limit(200),
+  );
+}
+
+// The customers behind those orders. Built from the orders themselves rather
+// than a cached list, so it can never disagree with what was actually ordered.
+export async function getSellerCustomers(providerId) {
+  const orders = await run(
+    supabase
+      .from('orders')
+      .select('id, customer_id, total, created_at, status, profiles!orders_customer_id_fkey(full_name, phone)')
+      .eq('provider_id', providerId)
+      .order('created_at', { ascending: false })
+      .limit(500),
+  );
+
+  const byCustomer = new Map();
+  for (const order of orders || []) {
+    if (!order.customer_id) continue;
+    const entry = byCustomer.get(order.customer_id) || {
+      customerId: order.customer_id,
+      name: order.profiles?.full_name || 'عميل',
+      phone: order.profiles?.phone || '',
+      orders: 0,
+      spent: 0,
+      lastOrder: order.created_at,
+    };
+    entry.orders += 1;
+    entry.spent += Number(order.total || 0);
+    if (order.created_at > entry.lastOrder) entry.lastOrder = order.created_at;
+    byCustomer.set(order.customer_id, entry);
+  }
+
+  return [...byCustomer.values()].sort((a, b) => (a.lastOrder < b.lastOrder ? 1 : -1));
+}
+
+export function getSellerCustomerOrders(providerId, customerId) {
+  return run(
+    supabase
+      .from('orders')
+      .select('id, status, total, created_at, order_items(title, qty, price)')
+      .eq('provider_id', providerId)
+      .eq('customer_id', customerId)
+      .order('created_at', { ascending: false })
+      .limit(50),
+  );
+}
+
+// The thread between one shop and one customer. Messages live on orders, so the
+// thread is every message on any order that customer placed with this shop.
+// The customer's own list of threads: one per shop he has ordered from, with
+// the last message so the list is useful without opening each one.
+export async function getMyConversations(userId) {
+  const orders = await run(
+    supabase
+      .from('orders')
+      .select('id, provider_id, created_at, providers!orders_provider_id_fkey(name)')
+      .eq('customer_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(200),
+  );
+
+  const byShop = new Map();
+  for (const order of orders || []) {
+    if (!order.provider_id) continue;
+    const entry = byShop.get(order.provider_id) || {
+      providerId: order.provider_id,
+      shopName: order.providers?.name || 'محل',
+      orderId: order.id,
+      orderIds: [],
+      lastMessage: '',
+      lastAt: null,
+    };
+    entry.orderIds.push(order.id);
+    if (!entry.orderId) entry.orderId = order.id;
+    byShop.set(order.provider_id, entry);
+  }
+
+  const threads = [...byShop.values()];
+  if (!threads.length) return [];
+
+  const allOrderIds = threads.flatMap((thread) => thread.orderIds);
+  const messages = await run(
+    supabase
+      .from('order_messages')
+      .select('order_id, body, created_at')
+      .in('order_id', allOrderIds)
+      .order('created_at', { ascending: false }),
+  );
+
+  const orderToShop = new Map();
+  for (const thread of threads) {
+    for (const id of thread.orderIds) orderToShop.set(id, thread.providerId);
+  }
+  for (const message of messages || []) {
+    const shopId = orderToShop.get(message.order_id);
+    const thread = byShop.get(shopId);
+    if (!thread) continue;
+    if (!thread.lastAt) {
+      thread.lastMessage = message.body;
+      thread.lastAt = message.created_at;
+    }
+  }
+
+  return threads;
+}
+
+export async function getShopThread(providerId, customerId) {
+  const orders = await run(
+    supabase.from('orders').select('id').eq('provider_id', providerId).eq('customer_id', customerId).limit(100),
+  );
+  const ids = (orders || []).map((row) => row.id);
+  if (!ids.length) return [];
+  return run(
+    supabase
+      .from('order_messages')
+      .select('id, order_id, sender_id, sender_role, body, created_at')
+      .in('order_id', ids)
+      .order('created_at'),
+  );
+}
+
 export function getProviderOrders(providerId) {
   return run(
     supabase

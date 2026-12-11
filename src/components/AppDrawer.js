@@ -27,6 +27,7 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
     givenItems || [
       { label: 'الحساب', icon: 'person-outline', path: '/account' },
       { label: 'عناوين التوصيل', icon: 'location-outline', path: '/addresses' },
+      { label: 'المحادثات', icon: 'chat-outline', path: '/conversations' },
       { label: 'الدعم والشكاوى', icon: 'headset-outline', path: '/support' },
       { label: 'الإشعارات', icon: 'notifications-outline', path: '/notifications' },
     ];
