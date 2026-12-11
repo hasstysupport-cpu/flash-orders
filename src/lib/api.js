@@ -1079,7 +1079,7 @@ export async function collectAndDeliver(orderId, { collectedTotal, deliveryFee }
 // Any role can file one from any screen, so the row keeps the screen it came
 // from and the role that filed it.
 
-export const COMPLAINT_CATEGORIES = ['الطلب', 'الأكل', 'الدفع', 'التطبيق', 'الطيار', 'المحل', 'حاجة تانية'];
+export const COMPLAINT_CATEGORIES = ['الطلب', 'المحل', 'الطيار', 'الأكل', 'الدفع', 'التطبيق', 'حاجة تانية'];
 
 export function getMyComplaints(userId) {
   return run(

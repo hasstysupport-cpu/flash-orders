@@ -12,7 +12,10 @@ export default function ComplaintButton({ bottom = 86 }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  if (pathname === '/complaints') return null;
+  // Account already has a support row and the order screen carries its own
+  // «مشكلة في الطلب؟» link, so the floating button only duplicates them there.
+  if (['/complaints', '/account'].includes(pathname)) return null;
+  if (pathname.startsWith('/order/')) return null;
 
   return (
     <Pressable

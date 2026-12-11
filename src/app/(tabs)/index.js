@@ -80,6 +80,13 @@ export default function HomeScreen() {
   }, [profile?.id]);
 
   const open = useMemo(() => rows.filter((row) => row.is_open), [rows]);
+
+  // What delivery actually costs here, from the shops we have. No invented
+  // minutes: the app shows the number it can stand behind.
+  const cheapestFee = useMemo(() => {
+    const fees = open.map((row) => Number(row.delivery_fee || 0)).filter((fee) => fee > 0);
+    return fees.length ? Math.min(...fees) : null;
+  }, [open]);
   // Promoted row: the shops that are open, best rated first, three at most.
   const promoted = useMemo(() => open.slice(0, 3), [open]);
   const rest = useMemo(
@@ -103,6 +110,11 @@ export default function HomeScreen() {
               </Txt>
               <Icon name="chevron-down" size={13} color={COLORS.muted} />
             </View>
+            {cheapestFee !== null ? (
+              <Txt size={10} color={COLORS.muted} numberOfLines={1}>
+                رسوم التوصيل من {cheapestFee} ج
+              </Txt>
+            ) : null}
           </View>
           <Pressable
             onPress={() => router.push('/notifications')}
@@ -162,24 +174,6 @@ export default function HomeScreen() {
           })}
         </View>
 
-        <Pressable
-          onPress={() => router.push('/offers')}
-          style={({ pressed }) => [styles.offersStrip, pressed && { opacity: 0.94 }]}
-        >
-          <View style={styles.offersIcon}>
-            <Icon name="pricetag" size={16} color={COLORS.bg} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Txt size={14} weight="bold">
-              العروض والأكواد
-            </Txt>
-            <Txt size={11} color={COLORS.muted}>
-              خصومات شغالة دلوقتي وكودك
-            </Txt>
-          </View>
-          <Icon name="chevron-back" size={16} color={COLORS.orange} />
-        </Pressable>
-
         {error ? (
           <View style={styles.errorCard}>
             <Txt size={13} color={COLORS.danger}>
@@ -204,16 +198,16 @@ export default function HomeScreen() {
               >
                 <Photo uri={shop.cover_url} icon={typeIcon(shop.type)} iconSize={40} style={styles.promoImage} />
                 <View style={styles.promoShade} />
-                <View style={styles.promoBadge}>
-                  <Icon name="flame" size={11} color={COLORS.bg} />
-                  <Txt size={10} weight="bold" color={COLORS.bg}>
-                    الأكثر طلبًا
-                  </Txt>
-                </View>
                 <View style={styles.promoBody}>
                   <Txt size={17} weight="bold" numberOfLines={1}>
                     {shop.name}
                   </Txt>
+                  <View style={styles.promoChip}>
+                    <Icon name="flame" size={10} color={COLORS.orange} />
+                    <Txt size={10} weight="semi" color={COLORS.orange}>
+                      الأكثر طلبًا
+                    </Txt>
+                  </View>
                   <View style={styles.metaRow}>
                     <Stars value={shop.rating} count={shop.rating_count} />
                     <View style={styles.dot} />
@@ -287,6 +281,24 @@ export default function HomeScreen() {
             </Pressable>
           ))}
         </View>
+
+        <Pressable
+          onPress={() => router.push('/offers')}
+          style={({ pressed }) => [styles.offersStrip, pressed && { opacity: 0.94 }]}
+        >
+          <View style={styles.offersIcon}>
+            <Icon name="pricetag" size={16} color={COLORS.bg} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt size={14} weight="bold">
+              العروض والأكواد
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              خصومات شغالة دلوقتي وكودك
+            </Txt>
+          </View>
+          <Icon name="chevron-back" size={16} color={COLORS.orange} />
+        </Pressable>
 
         <Pressable
           onPress={() => router.push('/courier/join')}
@@ -419,6 +431,17 @@ const styles = StyleSheet.create({
   },
   promoImage: { width: '100%', height: '100%' },
   promoShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(10,10,11,0.45)' },
+  promoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    alignSelf: 'flex-end',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.orangeSoft,
+    marginTop: 4,
+  },
   promoBadge: {
     position: 'absolute',
     top: SPACE.md,

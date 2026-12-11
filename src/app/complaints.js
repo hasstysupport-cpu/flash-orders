@@ -144,7 +144,7 @@ export default function ComplaintsScreen() {
         <View style={{ width: 22 }} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl * 2, gap: SPACE.md }}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: insets.bottom + SPACE.xxl * 2, gap: SPACE.md }}>
         <Txt size={12} color={COLORS.muted}>
           قولنا إيه اللي حصل. شكوتك بتروح لفريق فلاش، ومش محتاجين رد منك – بنحلها ونعلمك هنا.
         </Txt>
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   catChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.bg },
   catChipOn: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
   input: {
-    minHeight: 92,
+    minHeight: 140,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.line,
@@ -304,6 +304,6 @@ const styles = StyleSheet.create({
   preview: { width: '100%', height: 150, borderRadius: RADIUS.sm },
   attached: { width: 140, height: 105, borderRadius: RADIUS.sm },
   attach: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'flex-end', paddingVertical: 4 },
-  primary: { backgroundColor: COLORS.accent, borderRadius: RADIUS.md, paddingVertical: 14, alignItems: 'center' },
+  primary: { backgroundColor: COLORS.orange, borderRadius: RADIUS.md, paddingVertical: 14, alignItems: 'center' },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
