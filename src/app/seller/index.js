@@ -4,9 +4,10 @@
 // the orders that came in, and manage what he lists. Everything is his own
 // data; nothing here shows another seller's numbers.
 
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
@@ -21,6 +22,7 @@ import {
   setMyPlan,
   setOrderStatus,
   updateMyProvider,
+  uploadImage,
   upsertListing,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -47,7 +49,7 @@ export default function SellerDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [newItem, setNewItem] = useState({ title: '', price: '' });
+  const [newItem, setNewItem] = useState({ title: '', price: '', image_url: null });
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -117,6 +119,28 @@ export default function SellerDashboard() {
     }
   };
 
+  const pickPhoto = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setError('محتاجين إذن الصور علشان تضيف صورة للصنف');
+        return;
+      }
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.7,
+      });
+      if (picked.canceled || !picked.assets?.length) return;
+      setBusy(true);
+      const url = await uploadImage(user.id, picked.assets[0].uri, 'listings');
+      setNewItem((row) => ({ ...row, image_url: url }));
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const addItem = async () => {
     const price = Number(newItem.price);
     if (!newItem.title.trim() || !Number.isFinite(price) || price <= 0) return;
@@ -127,9 +151,10 @@ export default function SellerDashboard() {
         kind: shop.type === 'restaurant' ? 'meal' : 'product',
         title: newItem.title.trim(),
         price,
+        image_url: newItem.image_url,
         available: true,
       });
-      setNewItem({ title: '', price: '' });
+      setNewItem({ title: '', price: '', image_url: null });
       await load();
     } catch (caught) {
       setError(caught.message);
@@ -332,6 +357,13 @@ export default function SellerDashboard() {
             style={[styles.input, { width: 78 }]}
             textAlign="right"
           />
+          <Pressable onPress={pickPhoto} disabled={busy} style={styles.photoBtn} accessibilityLabel="صورة الصنف">
+            {newItem.image_url ? (
+              <Image source={{ uri: newItem.image_url }} style={styles.photoPreview} />
+            ) : (
+              <Icon name="camera-outline" size={18} color={COLORS.orange} />
+            )}
+          </Pressable>
           <Pressable onPress={addItem} disabled={busy} style={styles.addBtn}>
             <Icon name="add" size={18} color={COLORS.bg} />
           </Pressable>
@@ -452,6 +484,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     paddingHorizontal: SPACE.md,
   },
+  photoBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  photoPreview: { width: 44, height: 44 },
   addBtn: { width: 44, height: 44, borderRadius: RADIUS.sm, backgroundColor: COLORS.orange, alignItems: 'center', justifyContent: 'center' },
   itemRow: {
     flexDirection: 'row',
