@@ -304,6 +304,48 @@ function signIn(phone, password, tag) {
   tapText('دخول', { label: `${tag}-sign-in` });
 }
 
+
+// Every screen must offer the complaint button, so it is pressed from the home
+// screen itself: what the panel receives then carries the screen it came from.
+function complaintPass() {
+  note('--- complaint pass ---');
+  if (!tapId('complaint-button', { optional: true, label: 'complaint-button' })) {
+    note('the complaint button is missing from the home screen');
+    return;
+  }
+  sleep(2000);
+  shot('40-complaint-form');
+  if (!waitForText('الإبلاغ عن مشكلة', 12000)) note('complaint screen did not open');
+
+  tapText('الدفع', { label: 'complaint-category', optional: true });
+  sleep(800);
+  if (!typeInto(0, 'تجربة الجهاز: الشاشة بتبقى فاضية لما افتح الطلبات')) {
+    note('no text field on the complaint form');
+  }
+  shot('41-complaint-filled');
+  tapId('complaint-submit', { optional: true, label: 'complaint-submit' });
+  sleep(3000);
+  const sent = waitForText('وصلتنا الشكوى', 12000);
+  note(sent ? 'complaint submitted and confirmed on screen' : 'complaint confirmation never appeared');
+  shot('42-complaint-sent');
+  back();
+  sleep(1500);
+}
+
+function notificationsPass() {
+  note('--- notifications pass ---');
+  const opened = tapId('open-notifications', { optional: true, label: 'bell' })
+    || tapText('الإشعارات', { label: 'bell-text', optional: true });
+  if (!opened) {
+    note('the bell was not tappable from the home screen');
+    return;
+  }
+  sleep(2500);
+  shot('43-notifications');
+  back();
+  sleep(1200);
+}
+
 function customerPass() {
   note('--- customer pass ---');
   launchFresh();
@@ -312,6 +354,10 @@ function customerPass() {
   note(waitForText('الأكثر طلباً', 25000) || waitForText('مطاعم', 8000) ? 'home is up' : 'home never appeared');
   sleep(2500);
   shot('11-home');
+
+  // The complaint button has to be reachable from the home screen and the form
+  // has to land a ticket. This is the flow he asked for, tapped for real.
+  complaintPass();
 
   // Into the featured shop, then add its first item.
   if (tapText('الأكثر طلباً', { label: 'featured-shop', optional: true })) {
@@ -362,6 +408,8 @@ function customerPass() {
       sleep(1200);
     }
   }
+
+  notificationsPass();
 }
 
 function courierPass() {
@@ -391,12 +439,56 @@ function courierPass() {
     if (tapId('take-order', { optional: true }) || tapText('استلم الطلب', { label: 'take-order-text', optional: true })) {
       sleep(3000);
       shot('23-courier-taken');
-      if (tapId('advance-order', { optional: true }) || tapText('استلمت من المحل', { label: 'picked-up-text', optional: true })) {
+      if (tapId('pick-up', { optional: true }) || tapText('تم استلام الطلب من المحل', { label: 'pick-up-text', optional: true })) {
         sleep(3000);
         shot('24-courier-picked');
+        // The second tap: hand it over. The amount is prefilled from the order,
+        // so nothing is typed here.
+        if (tapId('deliver-order', { optional: true }) || tapText('تم التسليم للزبون', { label: 'deliver-text', optional: true })) {
+          sleep(4000);
+          shot('25-courier-delivered');
+          note(alive() ? 'app alive after the delivery tap' : 'app DIED on the delivery tap');
+        } else {
+          note('the deliver button was not found after picking the order up');
+        }
       }
     } else {
       note('no unclaimed order on the board for the courier to take');
+    }
+  }
+}
+
+// After the courier hands the order over, the customer side has to show the
+// confirmation prompt and then take a review without throwing.
+function closingCustomerPass() {
+  note('--- closing customer pass ---');
+  launchFresh();
+  signIn(PHONE, PASSWORD, '50');
+  waitForText('الأكثر طلباً', 25000);
+  sleep(2000);
+  if (tapText('طلباتي', { label: 'orders-tab', optional: true })) {
+    sleep(2500);
+    shot('51-orders-list');
+    if (tapText('جاري', { label: 'open-order', optional: true }) || tapText('الطلب', { label: 'open-order-2', optional: true })) {
+      sleep(3000);
+      shot('52-order-screen');
+      const confirmed = tapText('استلمت الطلب', { label: 'confirm-receipt', optional: true })
+        || tapText('أكد', { label: 'confirm-receipt-2', optional: true });
+      note(confirmed ? 'confirm-receipt tap changed the screen' : 'no confirm prompt on the order screen');
+      sleep(3000);
+      shot('53-after-confirm');
+      if (tapText('قيّم', { label: 'review-cta', optional: true })) {
+        sleep(2500);
+        shot('54-review-form');
+        const stars = uiNodes().filter((node) => (node.text || '').includes('★'));
+        note(`star widgets on the review screen: ${stars.length}`);
+        tapText('ابعت', { label: 'review-submit', optional: true });
+        sleep(3500);
+        shot('55-review-sent');
+        note(alive() ? 'app alive after submitting a review' : 'app DIED on the review submit');
+      } else {
+        note('no review entry point on the order screen');
+      }
     }
   }
 }
@@ -419,6 +511,7 @@ try {
   customerPass();
   sellerPass();
   courierPass();
+  closingCustomerPass();
 } catch (error) {
   note(`drive threw: ${String(error && error.stack ? error.stack : error).slice(0, 600)}`);
 } finally {

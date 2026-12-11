@@ -10,6 +10,7 @@
 // Icon sizes come from the tokens (ICON.xs 12, sm 16, md 20, lg 24, xl 32).
 
 import {
+  Bell,
   Bike,
   Briefcase,
   Building2,
@@ -70,6 +71,10 @@ const MAP = {
   'chevron-back': ChevronLeft,
   'chevron-forward': ChevronRight,
   'chevron-down': ChevronDown,
+
+  'bell': Bell,
+  'bell-outline': Bell,
+  'notifications-outline': Bell,
 
   home: Home,
   'home-outline': Home,

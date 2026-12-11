@@ -89,6 +89,7 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => router.push('/notifications')}
             style={styles.bell}
+            testID="open-notifications"
             accessibilityLabel="الإشعارات"
           >
             <Icon name="bell-outline" size={20} color={COLORS.ink} />
