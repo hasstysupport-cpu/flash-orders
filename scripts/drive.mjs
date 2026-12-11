@@ -319,7 +319,7 @@ function complaintPass() {
 
   tapText('الدفع', { label: 'complaint-category', optional: true });
   sleep(800);
-  if (!typeInto(0, 'تجربة الجهاز: الشاشة بتبقى فاضية لما افتح الطلبات')) {
+  if (!typeInto(0, 'device test: orders screen empty')) {
     note('no text field on the complaint form');
   }
   shot('41-complaint-filled');

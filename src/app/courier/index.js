@@ -250,13 +250,13 @@ export default function CourierDashboard() {
               <Txt size={14} weight="bold" color={COLORS.orange}>
                 {Number(active.total)} ج كاش
               </Txt>
-              {['accepted', 'preparing'].includes(active.status) ? (
+              {['placed', 'accepted', 'preparing'].includes(active.status) ? (
                 <Pressable onPress={pickUp} disabled={busy} testID="pick-up" style={styles.primaryBtn}>
                   <Txt size={13} weight="bold" color={COLORS.bg}>
                     تم استلام الطلب من المحل
                   </Txt>
                 </Pressable>
-              ) : (
+              ) : active.status === 'picked_up' || active.status === 'on_the_way' ? (
                 <View style={{ gap: SPACE.sm }}>
                   <View style={styles.collectRow}>
                     <Txt size={11} color={COLORS.muted}>
@@ -278,6 +278,10 @@ export default function CourierDashboard() {
                     </Txt>
                   </Pressable>
                 </View>
+              ) : (
+                <Txt size={11} color={COLORS.muted} align="center">
+                  استنى تعليمات المحل على الطلب
+                </Txt>
               )}
             </View>
           </View>
