@@ -322,3 +322,68 @@ export async function courierBoard() {
     open: rows.filter((row) => !row.courier_id && ['placed', 'accepted', 'preparing'].includes(row.status)).length,
   };
 }
+
+// Everything the map page draws, in one round trip: the couriers and where they
+// last reported, the stores with the point of their area (providers have no
+// coordinates of their own in this schema), the areas, and the orders in flight.
+export async function mapData() {
+  const supabase = createAdminClient();
+
+  const [couriers, locations, providers, areas, orders] = await Promise.all([
+    supabase.from('providers').select('id, name, status, phone, type').eq('type', 'driver').limit(300),
+    supabase.from('driver_locations').select('driver_id, lat, lng, is_online, updated_at').limit(500),
+    supabase.from('providers').select('id, name, type, status, areas(name, lat, lng)').neq('type', 'driver').limit(400),
+    supabase.from('areas').select('id, name, zone, lat, lng').limit(100),
+    supabase
+      .from('orders')
+      .select('id, status, total, created_at, courier_id, providers!orders_provider_id_fkey(name), areas(name)')
+      .in('status', ['placed', 'accepted', 'preparing', 'on_the_way'])
+      .limit(100),
+  ]);
+
+  const byDriver = new Map((locations.data || []).map((row) => [row.driver_id, row]));
+  const activeByCourier = new Map();
+  for (const order of orders.data || []) {
+    if (order.courier_id) activeByCourier.set(order.courier_id, order);
+  }
+
+  const courierRows = (couriers.data || []).map((row) => {
+    const location = byDriver.get(row.id) || null;
+    const active = activeByCourier.get(row.id) || null;
+    return {
+      id: row.id,
+      name: row.name,
+      phone: row.phone,
+      status: row.status,
+      lat: location?.lat ?? null,
+      lng: location?.lng ?? null,
+      online: Boolean(location?.is_online),
+      updatedAt: location?.updated_at ?? null,
+      trip: active ? { id: active.id, status: active.status, shop: active.providers?.name || '' } : null,
+    };
+  });
+
+  return {
+    centre: { lat: 31.2049412, lng: 30.5487811 },
+    couriers: courierRows,
+    stores: (providers.data || []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      type: row.type,
+      status: row.status,
+      lat: row.areas?.lat ?? null,
+      lng: row.areas?.lng ?? null,
+      area: row.areas?.name ?? null,
+    })),
+    areas: areas.data || [],
+    orders: (orders.data || []).map((row) => ({
+      id: row.id,
+      status: row.status,
+      total: row.total,
+      shop: row.providers?.name || '',
+      area: row.areas?.name || '',
+      courierId: row.courier_id,
+      createdAt: row.created_at,
+    })),
+  };
+}
