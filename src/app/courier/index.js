@@ -89,7 +89,12 @@ export default function CourierDashboard() {
           setError('محتاجين إذن الموقع علشان الطلبات توصلك');
           return;
         }
-        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        // On a cold emulator (or a phone with no fix) this call can hang forever,
+        // and the button just sat there. Ten seconds, then say so.
+        const position = await Promise.race([
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('مفيش إشارة موقع — جرّب تاني بعد شوية')), 10000)),
+        ]);
         const next = { lat: position.coords.latitude, lng: position.coords.longitude };
         setPoint(next);
         await putDriverLocation(courier.id, { lat: next.lat, lng: next.lng, online: true });
@@ -151,7 +156,13 @@ export default function CourierDashboard() {
             {courier?.name || ''}
           </Txt>
         </View>
-        <Pressable onPress={goOnline} disabled={busy} style={[styles.onlineBtn, online && styles.onlineOn]}>
+        <Pressable
+          onPress={goOnline}
+          disabled={busy}
+          accessibilityRole="button"
+          testID="go-online"
+          style={[styles.onlineBtn, online && styles.onlineOn]}
+        >
           <View style={[styles.dot, { backgroundColor: online ? COLORS.bg : COLORS.faint }]} />
           <Txt size={12} weight="bold" color={online ? COLORS.bg : COLORS.ink}>
             {online ? 'شغّال' : 'ابدأ الشغل'}
@@ -215,7 +226,7 @@ export default function CourierDashboard() {
               <Txt size={14} weight="bold" color={COLORS.orange}>
                 {Number(active.total)} ج كاش
               </Txt>
-              <Pressable onPress={advance} disabled={busy} style={styles.primaryBtn}>
+              <Pressable onPress={advance} disabled={busy} testID="advance-order" style={styles.primaryBtn}>
                 <Txt size={13} weight="bold" color={COLORS.bg}>
                   {active.status === 'on_the_way' ? 'اتسلّم للعميل' : 'استلمت من المحل'}
                 </Txt>
@@ -268,7 +279,12 @@ export default function CourierDashboard() {
             <Txt size={11} color={COLORS.muted} style={{ marginTop: 4 }}>
               {order.areas?.name || 'فوه'} · إجمالي الطلب {Number(order.total)} ج
             </Txt>
-            <Pressable onPress={() => take(order)} disabled={busy} style={[styles.primaryBtn, { marginTop: SPACE.md }]}>
+            <Pressable
+              onPress={() => take(order)}
+              disabled={busy}
+              testID="take-order"
+              style={[styles.primaryBtn, { marginTop: SPACE.md }]}
+            >
               <Txt size={13} weight="bold" color={COLORS.bg}>
                 استلم الطلب
               </Txt>

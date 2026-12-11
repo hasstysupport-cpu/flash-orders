@@ -378,7 +378,8 @@ function courierPass() {
 
   adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
   sleep(1200);
-  if (tapText('ابدأ الشغل', { label: 'go-online', optional: true })) {
+  const online = tapId('go-online', { optional: true, label: 'go-online' }) || tapText('ابدأ الشغل', { label: 'go-online-text', optional: true });
+  if (online) {
     adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
     sleep(9000);
     shot('22-courier-online');
@@ -387,10 +388,10 @@ function courierPass() {
   // The order the customer pass placed is on the board: take it, then mark it
   // picked up. That is the whole courier loop in two taps.
   if (waitForText('طلبات متاحة', 10000) || waitForText('استلم الطلب', 6000)) {
-    if (tapText('استلم الطلب', { label: 'take-order', optional: true })) {
+    if (tapId('take-order', { optional: true }) || tapText('استلم الطلب', { label: 'take-order-text', optional: true })) {
       sleep(3000);
       shot('23-courier-taken');
-      if (tapText('استلمت من المحل', { label: 'picked-up', optional: true })) {
+      if (tapId('advance-order', { optional: true }) || tapText('استلمت من المحل', { label: 'picked-up-text', optional: true })) {
         sleep(3000);
         shot('24-courier-picked');
       }
