@@ -93,12 +93,11 @@ export default function ReviewScreen() {
         photos,
       });
       setDone(true);
-      setTimeout(() => router.replace(`/vendor/${order.provider_id}`), 900);
+      // The receipt comes after the rating, so the customer lands on the paper
+      // he can share, print or keep, not back on the shop.
+      setTimeout(() => router.replace(`/receipt/${orderId}`), 600);
     } catch (caught) {
-      // The database refuses a second review for the same order; say that
-      // plainly rather than showing a raw Postgres message.
-      const message = String(caught.message || '');
-      setError(message.includes('duplicate') || message.includes('unique') ? 'الطلب ده اتقيّم خلاص' : message);
+      setError(String(caught?.message || 'مش عارفين نحفظ التقييم'));
     } finally {
       setBusy(false);
     }
@@ -174,9 +173,15 @@ export default function ReviewScreen() {
             </Txt>
           ) : null}
 
+          {existing && !done ? (
+            <Txt size={12} color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
+              قيّمت الطلب ده قبل كده — تعديلك هيحل محل التقييم القديم.
+            </Txt>
+          ) : null}
+
           {done ? (
             <Txt size={13} color={COLORS.ok} style={{ marginTop: SPACE.sm }}>
-              تم — التقييم اتحفظ
+              تم — التقييم اتحفظ، دي فاتورتك
             </Txt>
           ) : null}
 

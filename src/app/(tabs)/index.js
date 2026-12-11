@@ -182,6 +182,24 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
+        {promos.length ? (
+          <Pressable
+            onPress={() => router.push('/offers')}
+            style={styles.offersLine}
+            testID="open-offers"
+            accessibilityRole="button"
+            accessibilityLabel="العروض والاكواد"
+          >
+            <Icon name="pricetag" size={13} color={COLORS.orange} />
+            <Txt size={11.5} weight="semi" color={COLORS.ink} numberOfLines={1} style={{ flex: 1 }}>
+              {promos[0]?.title || 'عروض شغالة دلوقتي'}
+            </Txt>
+            <Txt size={10.5} color={COLORS.muted}>
+              {promos.length > 1 ? `+${promos.length - 1}` : 'شوف'}
+            </Txt>
+          </Pressable>
+        ) : null}
+
         <View style={styles.searchWrap}>
           <Icon name="search" size={17} color={COLORS.muted} />
           <TextInput
@@ -213,23 +231,6 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {promos.length ? (
-          <Pressable
-            onPress={() => router.push('/offers')}
-            style={styles.offersStrip}
-            testID="open-offers"
-            accessibilityRole="button"
-            accessibilityLabel="العروض والاكواد"
-          >
-            <Icon name="pricetag" size={13} color={COLORS.orange} />
-            <Txt size={11.5} weight="semi" color={COLORS.ink} numberOfLines={1} style={{ flex: 1 }}>
-              {promos[0]?.title || 'عروض شغالة دلوقتي'}
-            </Txt>
-            <Txt size={10.5} color={COLORS.muted}>
-              {promos.length > 1 ? `+${promos.length - 1}` : 'شوف'}
-            </Txt>
-          </Pressable>
-        ) : null}
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
@@ -366,23 +367,6 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        <Pressable
-          onPress={() => router.push('/offers')}
-          style={({ pressed }) => [styles.offersStrip, pressed && { opacity: 0.94 }]}
-        >
-          <View style={styles.offersIcon}>
-            <Icon name="pricetag" size={16} color={COLORS.bg} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Txt size={14} weight="bold">
-              العروض والأكواد
-            </Txt>
-            <Txt size={11} color={COLORS.muted}>
-              خصومات شغالة دلوقتي وكودك
-            </Txt>
-          </View>
-          <Icon name="chevron-back" size={16} color={COLORS.orange} />
-        </Pressable>
 
         <Pressable
           onPress={() => router.push('/courier/join')}
@@ -448,7 +432,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  offersStrip: {
+  offersLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

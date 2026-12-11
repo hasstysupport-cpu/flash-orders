@@ -29,6 +29,21 @@ const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 
+
+// The destination pin, drawn as an SVG data URI. It used to be a styled div with
+// a rotated head, which on a real phone rendered as a solid black square with no
+// icon or colour when the style block had not applied yet.
+const DROP_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">' +
+  '<path d="M15 2c-5 0-9 3.9-9 8.7 0 6.5 9 17.3 9 17.3s9-10.8 9-17.3C24 5.9 20 2 15 2z" ' +
+  'fill="#D92129" stroke="#ffffff" stroke-width="2"/>' +
+  '<circle cx="15" cy="10.6" r="3.4" fill="#ffffff"/></svg>';
+
+const DROP_HTML =
+  '<img alt="" src="data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(DROP_SVG) +
+  '" style="width:30px;height:30px;display:block" />';
+
 const PIN_CSS = [
   // MapLibre positions a custom marker by its own translate, which only lands
   // where it should when the element is taken out of the flow. A relative pin
@@ -76,6 +91,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '</head><body>',
     '<div id="map"></div>',
     '<script>',
+    'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
     'function post(msg){ if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }',
     'var failed = false;',
     'function fail(reason){ if (failed) return; failed = true; post({type:"failed", reason: String(reason || "unknown")}); }',
@@ -143,7 +159,7 @@ function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
     '  }',
     '  function pinEl(type, heading){',
     '    var d = document.createElement("div");',
-    '    if (type === "drop") { d.className = "drop"; d.innerHTML = \'<div class="head"></div><div class="dot"></div>\'; return d; }',
+    '    if (type === "drop") { d.style.width = "30px"; d.style.height = "30px"; d.innerHTML = DROP_HTML; return d; }',
     '    if (type === "pickup") { d.className = "pickup"; return d; }',
     '    d.className = "pin";',
     '    if (type === "driver" && heading !== undefined && heading !== null) {',
@@ -322,6 +338,7 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '</style></head><body><div id="map"></div>',
     '<script src="' + LEAFLET_JS + '"></script>',
     '<script>',
+    'var DROP_HTML = ' + JSON.stringify(DROP_HTML) + ';',
     'function post(msg){ if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }',
     'var map = L.map("map", {minZoom: 11, maxZoom: 18, zoomControl: false,',
     '  dragging: ' + (interactive ? 'true' : 'false') + ', scrollWheelZoom: false,',
@@ -334,8 +351,8 @@ function buildLeafletHtml({ lat, lng, zoom, interactive }) {
     '  {maxZoom: 16, attribution: \'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors\'}).addTo(map);',
     'var pins = {}; var routeCase = null, routeLine = null;',
     'function pinIcon(type, heading){',
-    '  if (type === "drop") return L.divIcon({className:"", iconSize:[28,28], iconAnchor:[14,14],',
-    '    html:\'<div class="drop"><div class="head"></div><div class="dot"></div></div>\'});',
+    '  if (type === "drop") return L.divIcon({className:"", iconSize:[30,30], iconAnchor:[15,28],',
+    '    html: DROP_HTML});',
     '  if (type === "pickup") return L.divIcon({className:"", iconSize:[15,15], iconAnchor:[7.5,7.5], html:\'<div class="pickup"></div>\'});',
     '  var inner = (type === "driver" && heading !== undefined && heading !== null)',
     '    ? \'<div class="hd" style="transform:rotate(\' + (Number(heading) || 0) + \'deg)"><i></i></div>\' : "";',

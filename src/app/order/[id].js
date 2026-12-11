@@ -174,20 +174,26 @@ export default function OrderScreen() {
               const current = index === stepIndex && order.status !== 'cancelled';
               return (
                 <View key={step.status} style={styles.stepRow}>
-                  <View style={[styles.stepDot, passed && styles.stepDotDone, current && styles.stepDotCurrent]}>
-                    {passed && !current ? <Icon name="checkmark" size={11} color={COLORS.bg} /> : null}
-                    {current ? <View style={styles.stepDotLive} /> : null}
+                  {/* The connector lives inside the dot's own column, so it can
+                      only ever sit under the dot. Absolutely positioned, it
+                      floated to the side of the card instead. */}
+                  <View style={styles.stepGutter}>
+                    <View style={[styles.stepDot, passed && styles.stepDotDone, current && styles.stepDotCurrent]}>
+                      {passed && !current ? <Icon name="checkmark" size={11} color={COLORS.bg} /> : null}
+                      {current ? <View style={styles.stepDotLive} /> : null}
+                    </View>
+                    {index < ORDER_STEPS.length - 1 ? (
+                      <View style={[styles.stepLine, stepIndex > index && styles.stepLineDone]} />
+                    ) : null}
                   </View>
                   <Txt
                     size={current ? 14 : 13}
                     weight={current ? 'bold' : passed ? 'semi' : 'regular'}
                     color={current ? COLORS.orange : passed ? COLORS.ink : COLORS.faint}
+                    style={styles.stepLabel}
                   >
                     {step.label}
                   </Txt>
-                  {index < ORDER_STEPS.length - 1 ? (
-                    <View style={[styles.stepLine, stepIndex > index && styles.stepLineDone]} />
-                  ) : null}
                 </View>
               );
             })}
@@ -350,12 +356,26 @@ export default function OrderScreen() {
           ) : null}
 
           {['delivered', 'confirmed'].includes(order.status) ? (
-            <Pressable onPress={() => router.push(`/review/${order.id}`)} style={styles.reviewBtn}>
-              <Icon name="star" size={16} color={COLORS.bg} />
-              <Txt size={13} weight="bold" color={COLORS.bg}>
-                قيّم الطلب
-              </Txt>
-            </Pressable>
+            <>
+              <Pressable onPress={() => router.push(`/review/${order.id}`)} style={styles.reviewBtn}>
+                <Icon name="star" size={16} color={COLORS.bg} />
+                <Txt size={13} weight="bold" color={COLORS.bg}>
+                  قيّم الطلب
+                </Txt>
+              </Pressable>
+              {/* The paper stays reachable: a customer comes back for it weeks
+                  later without rating again. */}
+              <Pressable
+                onPress={() => router.push(`/receipt/${order.id}`)}
+                style={styles.receiptBtn}
+                testID="open-receipt"
+              >
+                <Icon name="receipt-outline" size={15} color={COLORS.orange} />
+                <Txt size={12} weight="semi" color={COLORS.orange}>
+                  الفاتورة
+                </Txt>
+              </Pressable>
+            </>
           ) : null}
 
           {order.status === 'disputed' ? (
@@ -426,7 +446,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.dangerSoft,
   },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 40 },
+  stepRow: { flexDirection: 'row', alignItems: 'stretch', gap: SPACE.md, minHeight: 40 },
+  stepGutter: { width: 22, alignItems: 'center' },
+  stepLabel: { flex: 1, paddingVertical: 10 },
   stepDot: {
     width: 18,
     height: 18,
@@ -439,7 +461,7 @@ const styles = StyleSheet.create({
   stepDotDone: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
   stepDotCurrent: { backgroundColor: COLORS.orangeSoft, borderColor: COLORS.orange, borderWidth: 2 },
   stepDotLive: { width: 7, height: 7, borderRadius: 999, backgroundColor: COLORS.orange },
-  stepLine: { position: 'absolute', right: 8, top: 28, width: 2, height: 20, backgroundColor: COLORS.line },
+  stepLine: { width: 2, flex: 1, minHeight: 14, backgroundColor: COLORS.line },
   stepLineDone: { backgroundColor: COLORS.orange },
   courierRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   courierAvatar: {
@@ -482,6 +504,17 @@ const styles = StyleSheet.create({
     fontFamily: 'Rubik-Regular',
     fontSize: 12,
     paddingHorizontal: SPACE.sm,
+  },
+  receiptBtn: {
+    marginTop: SPACE.sm,
+    height: 42,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 6,
   },
   reviewBtn: {
     marginTop: SPACE.md,

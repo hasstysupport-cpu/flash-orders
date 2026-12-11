@@ -938,6 +938,30 @@ export async function uploadReviewPhoto(userId, uri) {
 }
 
 export async function submitReview({ orderId, customerId, providerId, rating, comment, photos }) {
+  // One review per order. A second visit to the screen is an edit, not a new
+  // review, so the old row is updated instead of failing on the unique index.
+  const existing = await supabase
+    .from('reviews')
+    .select('id')
+    .eq('order_id', orderId)
+    .maybeSingle();
+
+  if (existing?.data?.id) {
+    const { data, error } = await supabase
+      .from('reviews')
+      .update({
+        rating,
+        comment: comment?.trim() || null,
+        photos: photos || [],
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existing.data.id)
+      .select('id, rating, comment, photos')
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  }
+
   const { data, error } = await supabase
     .from('reviews')
     .insert({
@@ -952,6 +976,18 @@ export async function submitReview({ orderId, customerId, providerId, rating, co
     .single();
   if (error) throw new Error(error.message);
   return data;
+}
+
+// The receipt the database issues when an order is delivered. The row is the
+// record; the screen just prints it.
+export async function getReceipt(orderId) {
+  return run(
+    supabase
+      .from('receipts')
+      .select('id, order_id, number, subtotal, delivery_fee, discount, total, collected_total, issued_at')
+      .eq('order_id', orderId)
+      .maybeSingle(),
+  );
 }
 
 export async function reactToReview(reviewId, userId, reaction) {
