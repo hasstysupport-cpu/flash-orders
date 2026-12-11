@@ -25,6 +25,7 @@ import {
   setOrderStatus,
   updateMyProvider,
   uploadImage,
+  deleteListing,
   upsertListing,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -54,6 +55,8 @@ export default function SellerDashboard() {
   const [error, setError] = useState('');
   const [rejectFor, setRejectFor] = useState(null);
   const [changingPlan, setChangingPlan] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [editDraft, setEditDraft] = useState({ title: '', price: '' });
   const [rejectReason, setRejectReason] = useState('');
   const [newItem, setNewItem] = useState({ title: '', price: '', image_url: null });
   const [busy, setBusy] = useState(false);
@@ -189,6 +192,51 @@ export default function SellerDashboard() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const startEdit = (item) => {
+    setEditingItem(item.id);
+    setEditDraft({ title: item.title, price: String(item.price) });
+  };
+
+  const saveEdit = async (item) => {
+    const price = Number(editDraft.price);
+    if (!editDraft.title.trim() || !Number.isFinite(price) || price <= 0) {
+      setError('الاسم والسعر لازم يكونوا صح');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await upsertListing({ id: item.id, title: editDraft.title.trim(), price });
+      setEditingItem(null);
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeItem = (item) => {
+    Alert.alert('تحذف الصنف؟', `${item.title} هيتشال من المنيو نهائي.`, [
+      { text: 'رجوع', style: 'cancel' },
+      {
+        text: 'احذفه',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await deleteListing(item.id);
+            await load();
+          } catch (caught) {
+            setError(caught.message);
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
   };
 
   const toggleItem = async (item) => {
@@ -456,21 +504,61 @@ export default function SellerDashboard() {
           </Pressable>
         </View>
 
-        {items.map((item) => (
-          <View key={item.id} style={styles.itemRow}>
-            <Txt size={13} weight="semi" style={{ flex: 1 }} numberOfLines={1}>
-              {item.title}
-            </Txt>
-            <Txt size={12} color={COLORS.orange}>
-              {Number(item.price)} ج
-            </Txt>
-            <Pressable onPress={() => toggleItem(item)} style={styles.toggle}>
-              <Txt size={11} weight="semi" color={item.available ? COLORS.ok : COLORS.faint}>
-                {item.available ? 'متاح' : 'مخفي'}
+        {items.map((item) =>
+          editingItem === item.id ? (
+            <View key={item.id} style={styles.itemRow}>
+              <TextInput
+                value={editDraft.title}
+                onChangeText={(value) => setEditDraft((row) => ({ ...row, title: value }))}
+                style={[styles.editInput, { flex: 1 }]}
+                textAlign="right"
+                testID={`edit-title-${item.id}`}
+              />
+              <TextInput
+                value={editDraft.price}
+                onChangeText={(value) => setEditDraft((row) => ({ ...row, price: value }))}
+                keyboardType="numeric"
+                style={[styles.editInput, { width: 70 }]}
+                textAlign="center"
+                testID={`edit-price-${item.id}`}
+              />
+              <Pressable onPress={() => saveEdit(item)} disabled={busy} testID={`save-item-${item.id}`} style={styles.toggle}>
+                <Txt size={11} weight="bold" color={COLORS.ok}>
+                  حفظ
+                </Txt>
+              </Pressable>
+              <Pressable onPress={() => setEditingItem(null)} style={styles.toggle}>
+                <Txt size={11} color={COLORS.muted}>
+                  إلغاء
+                </Txt>
+              </Pressable>
+            </View>
+          ) : (
+            <View key={item.id} style={styles.itemRow}>
+              <Txt size={13} weight="semi" style={{ flex: 1 }} numberOfLines={1}>
+                {item.title}
               </Txt>
-            </Pressable>
-          </View>
-        ))}
+              <Txt size={12} color={COLORS.orange}>
+                {Number(item.price)} ج
+              </Txt>
+              <Pressable onPress={() => toggleItem(item)} style={styles.toggle}>
+                <Txt size={11} weight="semi" color={item.available ? COLORS.ok : COLORS.faint}>
+                  {item.available ? 'متاح' : 'مخفي'}
+                </Txt>
+              </Pressable>
+              <Pressable onPress={() => startEdit(item)} testID={`edit-item-${item.id}`} style={styles.toggle}>
+                <Txt size={11} weight="semi" color={COLORS.orange}>
+                  تعديل
+                </Txt>
+              </Pressable>
+              <Pressable onPress={() => removeItem(item)} testID={`delete-item-${item.id}`} style={styles.toggle}>
+                <Txt size={11} color={COLORS.danger}>
+                  حذف
+                </Txt>
+              </Pressable>
+            </View>
+          ),
+        )}
 
         {error ? (
           <Txt size={12} color={COLORS.danger} align="center">
@@ -598,6 +686,17 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     paddingHorizontal: SPACE.md,
     paddingVertical: SPACE.md,
+  },
+  editInput: {
+    height: 34,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.bg,
+    color: COLORS.ink,
+    fontFamily: FONTS.regular,
+    fontSize: 12,
+    paddingHorizontal: 8,
   },
   toggle: { paddingHorizontal: SPACE.sm, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.bg },
 });
