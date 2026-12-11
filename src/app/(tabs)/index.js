@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowDimensions } from 'react-native';
 
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
@@ -26,6 +27,8 @@ export default function HomeScreen() {
 
   const [vertical, setVertical] = useState('restaurant');
   const [defaultAddress, setDefaultAddress] = useState(null);
+  const { width } = useWindowDimensions();
+  const narrow = width < 360;
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -160,7 +163,11 @@ export default function HomeScreen() {
               <Pressable
                 key={item.key}
                 onPress={() => setVertical(item.key)}
-                style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]}
+                style={({ pressed }) => [
+                  styles.tile,
+                  { width: narrow ? '47%' : '23%' },
+                  pressed && { opacity: 0.85 },
+                ]}
                 accessibilityRole="button"
               >
                 <View style={[styles.tileIcon, active && styles.tileIconActive]}>
@@ -376,11 +383,13 @@ const styles = StyleSheet.create({
   },
   tilesRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.lg,
+    gap: SPACE.sm,
   },
-  tile: { alignItems: 'center', gap: 6, width: '24%' },
+  tile: { alignItems: 'center', gap: 6, minHeight: 64, justifyContent: 'center' },
   tileIcon: {
     width: 52,
     height: 52,

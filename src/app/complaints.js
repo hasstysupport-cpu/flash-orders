@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../components/Icon';
 import { Chip, Empty, Loading, Txt } from '../components/ui';
-import { COMPLAINT_CATEGORIES, getMyComplaints, submitComplaint, uploadComplaintPhoto } from '../lib/api';
+import { COMPLAINT_CATEGORIES, getMyComplaints, getMyOrders, submitComplaint, uploadComplaintPhoto } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { COLORS, FONTS, RADIUS, SPACE } from '../lib/constants';
 
@@ -53,6 +53,8 @@ export default function ComplaintsScreen() {
   const { profile } = useAuth();
 
   const [category, setCategory] = useState(COMPLAINT_CATEGORIES[0]);
+  const [orders, setOrders] = useState([]);
+  const [orderId, setOrderId] = useState(null);
   const [body, setBody] = useState('');
   const [photo, setPhoto] = useState(null);
   const [rows, setRows] = useState([]);
@@ -69,6 +71,9 @@ export default function ComplaintsScreen() {
     try {
       const data = await getMyComplaints(profile.id);
       setRows(data || []);
+      getMyOrders(profile.id)
+        .then((list) => setOrders((list || []).slice(0, 5)))
+        .catch(() => {});
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -116,7 +121,7 @@ export default function ComplaintsScreen() {
       await submitComplaint({
         userId: profile.id,
         role: profile.role || 'customer',
-        screen: screenParam || null,
+        screen: screenParam || (orderId ? `/order/${orderId}` : null),
         category,
         body,
         photoUrl,
@@ -180,6 +185,28 @@ export default function ComplaintsScreen() {
             ))}
           </View>
         </View>
+
+        {orders.length ? (
+          <View style={styles.card}>
+            <Txt size={12} weight="semi" color={COLORS.muted}>
+              عن أي طلب؟
+            </Txt>
+            <View style={styles.chips}>
+              {orders.map((order) => (
+                <Pressable
+                  key={order.id}
+                  onPress={() => setOrderId(orderId === order.id ? null : order.id)}
+                  testID={`complaint-order-${order.id}`}
+                  style={[styles.catChip, orderId === order.id && styles.catChipOn]}
+                >
+                  <Txt size={11} weight={orderId === order.id ? 'semi' : 'regular'} color={orderId === order.id ? COLORS.card : COLORS.ink}>
+                    #{String(order.id).slice(0, 6).toUpperCase()} · {order.providers?.name || 'طلب'}
+                  </Txt>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.card}>
           <Txt size={12} weight="semi" color={COLORS.muted}>
