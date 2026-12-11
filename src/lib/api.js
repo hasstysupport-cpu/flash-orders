@@ -137,7 +137,7 @@ export function getOrder(id) {
   return run(
     supabase
       .from('orders')
-      .select('id, status, subtotal, delivery_fee, total, address_note, created_at, provider_id, area_id, providers(name, phone), order_items(title, price, qty), areas(name)')
+      .select('id, status, subtotal, delivery_fee, total, address_note, created_at, provider_id, area_id, providers!orders_provider_id_fkey(name, phone), order_items(title, price, qty), areas(name)')
       .eq('id', id)
       .maybeSingle(),
   );
@@ -147,7 +147,7 @@ export function getMyOrders(customerId) {
   return run(
     supabase
       .from('orders')
-      .select('id, status, total, created_at, providers(name)')
+      .select('id, status, total, created_at, providers!orders_provider_id_fkey(name)')
       .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .limit(30),
