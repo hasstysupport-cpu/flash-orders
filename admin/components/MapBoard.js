@@ -16,6 +16,7 @@
 // loads) on Esri's dark canvas tiles, which need no key.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -101,6 +102,9 @@ export default function MapBoard({ data }) {
   const [focusId, setFocusId] = useState(null);
   const [showStores, setShowStores] = useState(false);
   const [showCandidates, setShowCandidates] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [saving, setSaving] = useState('');
+  const router = useRouter();
   const [showAreas, setShowAreas] = useState(true);
   const [showLandmarks, setShowLandmarks] = useState(true);
   const [typeFilter, setTypeFilter] = useState('');
@@ -118,7 +122,8 @@ export default function MapBoard({ data }) {
           row.lat &&
           row.lng &&
           (!typeFilter || row.type === typeFilter) &&
-          (row.verified ? true : showCandidates),
+          (row.verified ? true : showCandidates) &&
+          (editMode ? true : true),
       ),
     [data.stores, typeFilter, showCandidates],
   );
@@ -271,6 +276,27 @@ export default function MapBoard({ data }) {
         }),
         title: store.name,
       });
+
+      // In edit mode a marker can be dragged to where the place really is; the
+      // drop saves the position, who set it and when.
+      if (editMode) {
+        marker.options.draggable = true;
+        marker.on('dragend', async (event) => {
+          const point = event.target.getLatLng();
+          setSaving(store.name);
+          try {
+            const response = await fetch('/api/place-position', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: store.id, lat: point.lat, lng: point.lng, by: 'admin' }),
+            });
+            if (!response.ok) throw new Error(await response.text());
+            router.refresh();
+          } finally {
+            setSaving('');
+          }
+        });
+      }
       marker.bindPopup(
         `<div style="font-family:Almarai,system-ui,sans-serif;font-size:12px;line-height:1.8;min-width:180px">
            <b>${store.name}</b><br/>
@@ -422,6 +448,15 @@ export default function MapBoard({ data }) {
           </button>
           <button
             type="button"
+            onClick={() => setEditMode((value) => !value)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              editMode ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200' : 'border-line bg-paper/80 text-muted'
+            }`}
+          >
+            {editMode ? 'تعديل المواقع: شغّال' : 'تعديل المواقع'}
+          </button>
+          <button
+            type="button"
             onClick={() => setShowCandidates((value) => !value)}
             className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
               showCandidates ? 'border-accent/70 bg-accentsoft text-accent' : 'border-line bg-paper/80 text-muted'
@@ -534,8 +569,34 @@ export default function MapBoard({ data }) {
                   {rows
                     .filter((row) => !typeFilter || row.type === typeFilter)
                     .map((row) => (
-                      <li key={row.id} className="truncate text-[11px] text-muted">
-                        {row.name} <span className="text-[10px]">· {TYPE_LABEL[row.type] || ''}</span>
+                      <li key={row.id} className="flex items-center justify-between gap-2 text-[11px] text-muted">
+                        <span className="truncate">
+                          {row.name} <span className="text-[10px]">· {TYPE_LABEL[row.type] || ''}</span>
+                        </span>
+                        {row.verified ? (
+                          <span className="shrink-0 text-[10px] text-emerald-300">موثّق</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={saving === row.name}
+                            onClick={async () => {
+                              setSaving(row.name);
+                              try {
+                                await fetch('/api/place-verify', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: row.id, by: 'admin' }),
+                                });
+                                router.refresh();
+                              } finally {
+                                setSaving('');
+                              }
+                            }}
+                            className="shrink-0 rounded-full border border-emerald-500/50 px-2 py-0.5 text-[10px] text-emerald-300"
+                          >
+                            {saving === row.name ? '...' : 'تأكيد'}
+                          </button>
+                        )}
                       </li>
                     ))}
                 </ul>
