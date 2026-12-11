@@ -99,7 +99,8 @@ export default function MapBoard({ data }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [focusId, setFocusId] = useState(null);
-  const [showStores, setShowStores] = useState(true);
+  const [showStores, setShowStores] = useState(false);
+  const [showCandidates, setShowCandidates] = useState(false);
   const [showAreas, setShowAreas] = useState(true);
   const [showLandmarks, setShowLandmarks] = useState(true);
   const [typeFilter, setTypeFilter] = useState('');
@@ -111,8 +112,15 @@ export default function MapBoard({ data }) {
   const missing = data.couriers.length - located.length;
 
   const stores = useMemo(
-    () => data.stores.filter((row) => row.lat && row.lng && (!typeFilter || row.type === typeFilter)),
-    [data.stores, typeFilter],
+    () =>
+      data.stores.filter(
+        (row) =>
+          row.lat &&
+          row.lng &&
+          (!typeFilter || row.type === typeFilter) &&
+          (row.verified ? true : showCandidates),
+      ),
+    [data.stores, typeFilter, showCandidates],
   );
   const storesByArea = useMemo(() => {
     const groups = new Map();
@@ -161,7 +169,9 @@ export default function MapBoard({ data }) {
     };
   }, [data.centre.lat, data.centre.lng]);
 
-  // Areas: a ring plus the area's real name, always visible.
+  // Areas: only what a real source placed. A polygon where OSM gives one, a
+  // point where it gives a village node, and nothing at all for an area we could
+  // not place — a ring at a guessed centre is what made the map wrong.
   useEffect(() => {
     const api = mapApi.current;
     if (!ready || !api) return;
@@ -170,32 +180,57 @@ export default function MapBoard({ data }) {
     if (areaLayer.current) areaLayer.current.remove();
     const group = L.layerGroup();
 
-    for (const area of data.areas) {
-      L.circleMarker([area.lat, area.lng], {
-        radius: 14,
-        color: '#FDBD03',
-        weight: 1.5,
-        opacity: 0.55,
-        fillColor: '#FDBD03',
-        fillOpacity: 0.06,
-        className: 'flash-area-ring',
-      }).addTo(group);
+    const placed = (data.areas || []).filter(
+      (area) => area.lat && area.lng && area.geometry_source && area.geometry_source !== 'none',
+    );
+    const labels = [];
 
-      const showLabel = area.verified ? true : zoom >= 14;
-      if (!showLabel) continue;
-
-      L.marker([area.lat, area.lng], {
-        interactive: false,
-        icon: L.divIcon({
-          className: '',
-          html: `<div class="flash-area-label">${area.name}</div>`,
-          iconSize: [0, 0],
-          iconAnchor: [-18, 30],
-        }),
-      }).addTo(group);
+    for (const area of placed) {
+      if (area.geometry && (area.geometry.type === 'Polygon' || area.geometry.type === 'MultiPolygon')) {
+        L.geoJSON(area.geometry, {
+          style: {
+            color: '#FDBD03',
+            weight: 1.6,
+            opacity: 0.85,
+            fillColor: '#FDBD03',
+            fillOpacity: 0.07,
+          },
+        })
+          .bindTooltip(`${area.name} — حدود من OpenStreetMap`, { className: 'flash-area-label', direction: 'top' })
+          .addTo(group);
+      } else {
+        L.circleMarker([area.lat, area.lng], {
+          radius: 7,
+          color: '#FDBD03',
+          weight: 1.5,
+          fillColor: '#FDBD03',
+          fillOpacity: 0.25,
+        }).addTo(group);
+      }
+      labels.push(area);
     }
 
-    if (showAreas) group.addTo(map);
+    // Labels only where they do not collide: the first label wins, and any
+    // label closer than 76 pixels to one already drawn is skipped at this zoom.
+    if (showAreas) {
+      const taken = [];
+      for (const area of labels) {
+        const point = map.latLngToContainerPoint([area.lat, area.lng]);
+        if (taken.some((other) => other.distanceTo(point) < 76)) continue;
+        taken.push(point);
+        L.marker([area.lat, area.lng], {
+          interactive: false,
+          icon: L.divIcon({
+            className: '',
+            html: `<div class="flash-area-label">${area.name}</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [-10, 8],
+          }),
+        }).addTo(group);
+      }
+      group.addTo(map);
+    }
+
     areaLayer.current = group;
   }, [ready, data.areas, showAreas, zoom]);
 
@@ -383,7 +418,16 @@ export default function MapBoard({ data }) {
               showStores ? 'border-red-500/60 bg-red-500/20 text-red-200' : 'border-line bg-paper/80 text-muted'
             }`}
           >
-            المتاجر ({data.stores.filter((row) => row.lat).length})
+            المتاجر المؤكدة ({data.stores.filter((row) => row.verified && row.lat).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCandidates((value) => !value)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              showCandidates ? 'border-accent/70 bg-accentsoft text-accent' : 'border-line bg-paper/80 text-muted'
+            }`}
+          >
+            مرشحين بموقع تقريبي ({data.stores.filter((row) => !row.verified && row.lat).length})
           </button>
           <button
             type="button"

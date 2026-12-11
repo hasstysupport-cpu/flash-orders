@@ -333,7 +333,7 @@ export async function mapData() {
     supabase.from('providers').select('id, name, status, phone, type').eq('type', 'driver').limit(300),
     supabase.from('driver_locations').select('driver_id, lat, lng, is_online, updated_at').limit(500),
     supabase.from('providers').select('id, name, type, status, lat, lng, confidence, verified, coord_precision, address_text, imported_at, areas(name, lat, lng)').neq('type', 'driver').limit(600),
-    supabase.from('areas').select('id, name, zone, lat, lng, verified, confidence, kind').limit(200),
+    supabase.from('areas').select('id, name, zone, lat, lng, verified, confidence, kind, geometry, geometry_source, source_url, source_name').limit(200),
     supabase
       .from('orders')
       .select('id, status, total, created_at, courier_id, providers!orders_provider_id_fkey(name), areas(name)')
