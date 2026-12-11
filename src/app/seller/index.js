@@ -384,6 +384,21 @@ export default function SellerDashboard() {
           );
         }) : null}
 
+        <View style={styles.linksRow}>
+          <Pressable onPress={() => router.push('/seller/settings')} testID="seller-settings" style={styles.linkCard}>
+            <Icon name="settings-outline" size={16} color={COLORS.orange} />
+            <Txt size={12} weight="semi">
+              إعدادات المحل
+            </Txt>
+          </Pressable>
+          <Pressable onPress={() => router.push('/seller/history')} testID="seller-history" style={styles.linkCard}>
+            <Icon name="cash-outline" size={16} color={COLORS.orange} />
+            <Txt size={12} weight="semi">
+              حسابي والطلبات اللي خلصت
+            </Txt>
+          </Pressable>
+        </View>
+
         <View style={styles.note}>
           <Icon name="information-circle-outline" size={14} color={COLORS.muted} />
           <Txt size={11} color={COLORS.muted} style={{ flex: 1, lineHeight: 18 }}>
@@ -686,6 +701,19 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     paddingHorizontal: SPACE.md,
     paddingVertical: SPACE.md,
+  },
+  linksRow: { flexDirection: 'row', gap: SPACE.sm },
+  linkCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    paddingVertical: 12,
   },
   editInput: {
     height: 34,
