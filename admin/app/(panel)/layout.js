@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/orders', label: 'الطلبات' },
   { href: '/couriers', label: 'الطيارين' },
   { href: '/plans', label: 'الاشتراكات والعمولة' },
+  { href: '/settings', label: 'إعدادات النظام' },
   { href: '/users', label: 'المستخدمين' },
   { href: '/requests', label: 'طلبات الخدمة' },
   { href: '/complaints', label: 'الشكاوى' },

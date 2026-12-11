@@ -246,3 +246,25 @@ export async function setTicketStatus(formData) {
 
   revalidatePath('/support');
 }
+
+// --- settings --------------------------------------------------------------
+
+export async function saveSettings(formData) {
+  const keys = ['commission_percent', 'courier_offer_seconds', 'shop_response_seconds', 'retention_days'];
+  const supabase = createAdminClient();
+
+  for (const key of keys) {
+    const raw = formData.get(key);
+    if (raw === null || String(raw).trim() === '') continue;
+    const value = Number(String(raw).trim());
+    if (!Number.isFinite(value) || value < 0) continue;
+    await supabase
+      .from('app_settings')
+      .update({ value: value, updated_at: new Date().toISOString() })
+      .eq('key', key);
+  }
+
+  revalidatePath('/settings');
+  revalidatePath('/plans');
+  revalidatePath('/dashboard');
+}

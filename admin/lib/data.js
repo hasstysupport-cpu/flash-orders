@@ -437,3 +437,14 @@ export async function listSupportMessages(ticketIds) {
     .order('created_at');
   return data || [];
 }
+
+// --- settings --------------------------------------------------------------
+// The numbers the whole product reads: commission, the courier offer window,
+// the shop response window and how long order data is kept. The panel edits
+// them, the database functions read them, so a change needs no rebuild.
+
+export async function listSettings() {
+  const supabase = createAdminClient();
+  const { data } = await supabase.from('app_settings').select('key, value, label, unit, updated_at').order('key');
+  return data || [];
+}
