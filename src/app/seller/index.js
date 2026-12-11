@@ -53,6 +53,7 @@ export default function SellerDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [rejectFor, setRejectFor] = useState(null);
+  const [changingPlan, setChangingPlan] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [newItem, setNewItem] = useState({ title: '', price: '', image_url: null });
   const [busy, setBusy] = useState(false);
@@ -269,27 +270,52 @@ export default function SellerDashboard() {
 
         <View style={styles.sectionHead}>
           <Txt size={16} weight="bold">
-            إزاي تدفع لفلاش
+            خطتك مع فلاش
           </Txt>
-          <Txt size={11} color={COLORS.muted}>
-            {plan ? plan.name : 'اختار خطة'}
+          <Txt size={12} weight="semi" color={COLORS.orange}>
+            {plan
+              ? plan.period === 'month'
+                ? `${plan.name} — ${Number(plan.price)} ج كل شهر`
+                : `${plan.name} — ${Number(plan.commission_pct)}% على كل طلب`
+              : `عمولة ${plans.find((row) => row.code === 'commission')?.commission_pct ?? 10}% على كل طلب`}
           </Txt>
+          <Pressable onPress={() => setChangingPlan((value) => !value)} disabled={busy} testID="change-plan">
+            <Txt size={11} color={COLORS.muted}>
+              {changingPlan ? 'إلغاء' : 'تغيير الخطة'}
+            </Txt>
+          </Pressable>
         </View>
 
-        {plans.map((row) => {
+        {changingPlan ? plans.map((row) => {
           const active = plan?.code === row.code;
           return (
             <Pressable
               key={row.id}
               disabled={busy}
-              onPress={async () => {
-                setBusy(true);
-                try {
-                  await setMyPlan(shop.id, row.id);
-                  await load();
-                } finally {
-                  setBusy(false);
-                }
+              onPress={() => {
+                // Changing the plan changes what he pays, so it asks first.
+                Alert.alert(
+                  'تغيير الخطة',
+                  row.period === 'month'
+                    ? `هتدفع ${Number(row.price)} ج كل شهر من غير عمولة. تكمل؟`
+                    : `هتدفع ${Number(row.commission_pct)}% على كل طلب مكتمل. تكمل؟`,
+                  [
+                    { text: 'رجوع', style: 'cancel' },
+                    {
+                      text: 'أيوه غيّرها',
+                      onPress: async () => {
+                        setBusy(true);
+                        try {
+                          await setMyPlan(shop.id, row.id);
+                          setChangingPlan(false);
+                          await load();
+                        } finally {
+                          setBusy(false);
+                        }
+                      },
+                    },
+                  ],
+                );
               }}
               style={[styles.planOption, active && styles.planOptionActive]}
             >
@@ -308,7 +334,7 @@ export default function SellerDashboard() {
               </View>
             </Pressable>
           );
-        })}
+        }) : null}
 
         <View style={styles.note}>
           <Icon name="information-circle-outline" size={14} color={COLORS.muted} />
