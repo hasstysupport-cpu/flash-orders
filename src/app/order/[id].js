@@ -152,16 +152,24 @@ export default function OrderScreen() {
 
           <View style={styles.card}>
             {ORDER_STEPS.map((step, index) => {
-              const done = stepIndex >= index && order.status !== 'cancelled';
+              const passed = stepIndex >= index && order.status !== 'cancelled';
+              const current = index === stepIndex && order.status !== 'cancelled';
               return (
                 <View key={step.status} style={styles.stepRow}>
-                  <View style={[styles.stepDot, done && styles.stepDotDone]}>
-                    {done ? <Icon name="checkmark" size={11} color={COLORS.bg} /> : null}
+                  <View style={[styles.stepDot, passed && styles.stepDotDone, current && styles.stepDotCurrent]}>
+                    {passed && !current ? <Icon name="checkmark" size={11} color={COLORS.bg} /> : null}
+                    {current ? <View style={styles.stepDotLive} /> : null}
                   </View>
-                  <Txt size={13} weight={done ? 'semi' : 'regular'} color={done ? COLORS.ink : COLORS.faint}>
+                  <Txt
+                    size={current ? 14 : 13}
+                    weight={current ? 'bold' : passed ? 'semi' : 'regular'}
+                    color={current ? COLORS.orange : passed ? COLORS.ink : COLORS.faint}
+                  >
                     {step.label}
                   </Txt>
-                  {index < ORDER_STEPS.length - 1 ? <View style={[styles.stepLine, done && styles.stepLineDone]} /> : null}
+                  {index < ORDER_STEPS.length - 1 ? (
+                    <View style={[styles.stepLine, stepIndex > index && styles.stepLineDone]} />
+                  ) : null}
                 </View>
               );
             })}
@@ -232,6 +240,17 @@ export default function OrderScreen() {
               </Txt>
             ) : null}
           </View>
+
+          <Pressable
+            onPress={() => router.push(`/complaints?screen=${encodeURIComponent(`/order/${order.id}`)}`)}
+            testID="order-complaint"
+            style={styles.problemLink}
+          >
+            <Icon name="warning-outline" size={14} color={COLORS.danger} />
+            <Txt size={12} color={COLORS.danger}>
+              مشكلة في الطلب؟
+            </Txt>
+          </Pressable>
 
           {/* The customer's answer to the courier's "delivered": the only thing
               that closes the order now. */}
@@ -379,7 +398,17 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
     padding: SPACE.lg,
   },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 34 },
+  problemLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.dangerSoft,
+  },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 40 },
   stepDot: {
     width: 18,
     height: 18,
@@ -390,7 +419,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepDotDone: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
-  stepLine: { position: 'absolute', right: 8, top: 26, width: 1.5, height: 16, backgroundColor: COLORS.line },
+  stepDotCurrent: { backgroundColor: COLORS.orangeSoft, borderColor: COLORS.orange, borderWidth: 2 },
+  stepDotLive: { width: 7, height: 7, borderRadius: 999, backgroundColor: COLORS.orange },
+  stepLine: { position: 'absolute', right: 8, top: 28, width: 2, height: 20, backgroundColor: COLORS.line },
   stepLineDone: { backgroundColor: COLORS.orange },
   courierRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   courierAvatar: {
