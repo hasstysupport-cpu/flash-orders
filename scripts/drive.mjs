@@ -346,6 +346,24 @@ function notificationsPass() {
   sleep(1200);
 }
 
+
+// Tap whatever on screen matches the pattern, using the node's own centre. The
+// order card is one Pressable around several texts, and uiautomator does not
+// always mark that ancestor clickable, so the label itself is the safest point.
+function tapPattern(pattern, { optional = false, label = null } = {}) {
+  const nodes = uiNodes();
+  const node = nodes.find((row) => row.text && pattern.test(row.text));
+  if (!node) {
+    note(`nothing matched ${pattern} (${label || ''})`);
+    if (!optional) return false;
+    return false;
+  }
+  adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+  sleep(2600);
+  note(`tapped /${pattern.source}/ at ${node.x},${node.y}`);
+  return true;
+}
+
 function customerPass() {
   note('--- customer pass ---');
   launchFresh();
@@ -469,19 +487,19 @@ function closingCustomerPass() {
   if (tapText('طلباتي', { label: 'orders-tab', optional: true })) {
     sleep(2500);
     shot('51-orders-list');
-    if (tapText('جاري', { label: 'open-order', optional: true }) || tapText('الطلب', { label: 'open-order-2', optional: true })) {
+    if (tapPattern(/ديسمبر|يناير|نوفمبر/, { label: 'open-order-row', optional: true })) {
       sleep(3000);
       shot('52-order-screen');
-      const confirmed = tapText('استلمت الطلب', { label: 'confirm-receipt', optional: true })
-        || tapText('أكد', { label: 'confirm-receipt-2', optional: true });
+      const confirmed = tapText('أيوه وصل', { label: 'confirm-receipt', optional: true });
       note(confirmed ? 'confirm-receipt tap changed the screen' : 'no confirm prompt on the order screen');
       sleep(3000);
       shot('53-after-confirm');
-      if (tapText('قيّم', { label: 'review-cta', optional: true })) {
+      if (tapText('قيّم الطلب', { label: 'review-cta', optional: true })) {
         sleep(2500);
         shot('54-review-form');
         const stars = uiNodes().filter((node) => (node.text || '').includes('★'));
         note(`star widgets on the review screen: ${stars.length}`);
+        typeInto(0, 'good food, device test');
         tapText('ابعت', { label: 'review-submit', optional: true });
         sleep(3500);
         shot('55-review-sent');

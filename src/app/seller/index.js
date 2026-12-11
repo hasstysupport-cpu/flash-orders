@@ -30,11 +30,12 @@ import {
 import { useAuth } from '../../lib/auth';
 import { COLORS, FONTS, ORDER_STATUS_LABEL, PLAN_LABEL, RADIUS, SPACE } from '../../lib/constants';
 
+// The shop's part ends when the order is ready. The courier records the pickup
+// and the hand-over, and the customer closes it — so the shop never marks an
+// order delivered.
 const NEXT = {
   placed: { status: 'accepted', label: 'اقبل الطلب' },
   accepted: { status: 'preparing', label: 'ابدأ التجهيز' },
-  preparing: { status: 'on_the_way', label: 'سلّمه للطيار' },
-  on_the_way: { status: 'delivered', label: 'اتسلّم' },
 };
 
 export default function SellerDashboard() {
