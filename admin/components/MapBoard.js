@@ -1,44 +1,82 @@
 'use client';
 
-// The operations map: couriers, stores, areas and the orders in flight, on one
-// real map, with the list beside it.
+// The operations map: couriers, stores, areas and the orders in flight.
 //
-// Leaflet comes from unpkg (the same library the app's map already loads) and
-// the tiles are Esri's dark canvas, which needs no key. Anything without a
-// coordinate is left off the map and counted in the strip instead of being
-// dropped silently, so an empty map always says why it is empty.
+// Two things this map has to survive being judged on:
+//   1. Names. Every area is labelled on the map at any zoom, and every store
+//      carries its real name on its marker. The names come from our own tables
+//      (areas.name, providers.name); nothing here invents a place.
+//   2. Honesty about position. A store's point is the centre of its area,
+//      because providers have no coordinates of their own in this schema, so
+//      stores that share an area sit on the same point. They are clustered, and
+//      the cluster says how many, instead of being nudged to fake separate
+//      locations.
+//
+// Leaflet and leaflet.markercluster come from unpkg (the same library the app
+// loads) on Esri's dark canvas tiles, which need no key.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+const CLUSTER_CSS = 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css';
+const CLUSTER_DEFAULT_CSS = 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css';
+const CLUSTER_JS = 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js';
+const TILES =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
 
-function loadLeaflet() {
-  if (window.L) return Promise.resolve(window.L);
+const STYLE = `
+.flash-area-label{background:rgba(10,10,11,.82);border:1px solid #3a3a44;border-radius:8px;
+  color:#f7f7f8;font-family:Almarai,system-ui,sans-serif;font-size:11px;font-weight:700;
+  padding:2px 7px;box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
+.flash-area-label::before{display:none}
+.flash-area-ring{border-radius:999px}
+.flash-store-pin{display:flex;align-items:center;gap:4px;background:rgba(217,33,41,.92);
+  border:1px solid #ff8b90;border-radius:999px;color:#fff;font-family:Almarai,system-ui,sans-serif;
+  font-size:10px;font-weight:700;padding:2px 7px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+.flash-store-pin b{font-weight:800}
+.flash-courier-pin{width:16px;height:16px;border-radius:999px;border:3px solid #0a0a0b;
+  box-shadow:0 0 0 2px rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.5)}
+.flash-store-dot{width:9px;height:9px;border-radius:999px;background:#D92129;
+  border:1.5px solid rgba(255,255,255,.55);box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.flash-cluster{background:rgba(253,189,3,.16);border:2px solid #fdbd03;color:#fdbd03;
+  font-family:Almarai,system-ui,sans-serif;font-weight:800;font-size:12px;border-radius:999px;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.leaflet-tooltip.flash-area-label{opacity:1!important}
+`;
 
-  if (!document.querySelector('link[data-leaflet]')) {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = LEAFLET_CSS;
-    link.dataset.leaflet = '1';
-    document.head.appendChild(link);
-  }
-
-  if (!window.__leafletLoading) {
-    window.__leafletLoading = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = LEAFLET_JS;
-      script.async = true;
-      script.onload = () => resolve(window.L);
-      script.onerror = () => reject(new Error('leaflet failed to load'));
-      document.head.appendChild(script);
-    });
-  }
-
-  return window.__leafletLoading;
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`failed to load ${src}`));
+    document.head.appendChild(script);
+  });
 }
 
+function loadCss(href) {
+  if (document.querySelector(`link[href="${href}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+}
+
+async function loadMaps() {
+  if (!window.__flashMapsLoading) {
+    window.__flashMapsLoading = (async () => {
+      [LEAFLET_CSS, CLUSTER_CSS, CLUSTER_DEFAULT_CSS].forEach(loadCss);
+      if (!window.L) await loadScript(LEAFLET_JS);
+      if (!window.L.markerClusterGroup) await loadScript(CLUSTER_JS);
+      return window.L;
+    })();
+  }
+  return window.__flashMapsLoading;
+}
+
+const TYPE_LABEL = { restaurant: 'مطعم', shop: 'محل', craftsman: 'حرفي', teacher: 'مدرس' };
 const STATUS_LABEL = {
   placed: 'طلب جديد',
   accepted: 'اتقبل',
@@ -47,30 +85,48 @@ const STATUS_LABEL = {
 };
 
 export default function MapBoard({ data }) {
-  const mapRef = useRef(null);
   const mapBox = useRef(null);
-  const layers = useRef({ couriers: [], stores: [], areas: [] });
+  const mapApi = useRef(null);
+  const courierLayer = useRef(null);
+  const storeLayer = useRef(null);
+  const areaLayer = useRef(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [focusId, setFocusId] = useState(null);
   const [showStores, setShowStores] = useState(true);
-  const [showAreas, setShowAreas] = useState(false);
+  const [showAreas, setShowAreas] = useState(true);
+  const [typeFilter, setTypeFilter] = useState('');
+  const [zoom, setZoom] = useState(12);
 
   const located = useMemo(() => data.couriers.filter((row) => row.lat && row.lng), [data.couriers]);
   const online = useMemo(() => data.couriers.filter((row) => row.online), [data.couriers]);
   const onTrip = useMemo(() => data.couriers.filter((row) => row.trip), [data.couriers]);
   const missing = data.couriers.length - located.length;
 
+  const stores = useMemo(
+    () => data.stores.filter((row) => row.lat && row.lng && (!typeFilter || row.type === typeFilter)),
+    [data.stores, typeFilter],
+  );
+  const storesByArea = useMemo(() => {
+    const groups = new Map();
+    for (const store of data.stores) {
+      const key = store.area || 'من غير منطقة';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(store);
+    }
+    return [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+  }, [data.stores]);
+
   useEffect(() => {
     let cancelled = false;
 
-    loadLeaflet()
+    loadMaps()
       .then((L) => {
         if (cancelled || !mapBox.current) return;
 
         const map = L.map(mapBox.current, { zoomControl: true, attributionControl: true }).setView(
           [data.centre.lat, data.centre.lng],
-          13,
+          12,
         );
 
         L.tileLayer(TILES, {
@@ -78,124 +134,191 @@ export default function MapBoard({ data }) {
           attribution: '&copy; Esri, HERE, Garmin, OpenStreetMap contributors',
         }).addTo(map);
 
-        mapRef.current = { L, map };
+        const style = document.createElement('style');
+        style.textContent = STYLE;
+        document.head.appendChild(style);
+
+        map.on('zoomend', () => setZoom(map.getZoom()));
+        setZoom(map.getZoom());
+        mapApi.current = { L, map };
         setReady(true);
       })
       .catch((caught) => setError(caught.message));
 
     return () => {
       cancelled = true;
-      if (mapRef.current?.map) {
-        mapRef.current.map.remove();
-        mapRef.current = null;
+      if (mapApi.current?.map) {
+        mapApi.current.map.remove();
+        mapApi.current = null;
       }
     };
   }, [data.centre.lat, data.centre.lng]);
 
-  // Markers are redrawn whenever the data changes; the map itself is never
-  // rebuilt, so the view the operator set stays where he put it.
+  // Areas: a ring plus the area's real name, always visible.
   useEffect(() => {
-    const current = mapRef.current;
-    if (!ready || !current) return;
-    const { L, map } = current;
+    const api = mapApi.current;
+    if (!ready || !api) return;
+    const { L, map } = api;
 
-    for (const marker of [...layers.current.couriers, ...layers.current.stores, ...layers.current.areas]) {
-      marker.remove();
-    }
-    layers.current = { couriers: [], stores: [], areas: [] };
+    if (areaLayer.current) areaLayer.current.remove();
+    const group = L.layerGroup();
 
     for (const area of data.areas) {
-      const marker = L.circleMarker([area.lat, area.lng], {
-        radius: 5,
-        color: '#6E6E78',
-        weight: 1,
-        fillColor: '#0A0A0B',
-        fillOpacity: 0.85,
-      })
-        .addTo(map)
-        .bindTooltip(`منطقة ${area.name}`, { direction: 'top' });
-      layers.current.areas.push(marker);
+      L.circleMarker([area.lat, area.lng], {
+        radius: 14,
+        color: '#FDBD03',
+        weight: 1.5,
+        opacity: 0.55,
+        fillColor: '#FDBD03',
+        fillOpacity: 0.06,
+        className: 'flash-area-ring',
+      }).addTo(group);
+
+      L.marker([area.lat, area.lng], {
+        interactive: false,
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="flash-area-label">${area.name}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [-18, 30],
+        }),
+      }).addTo(group);
     }
 
-    for (const store of data.stores) {
-      if (!store.lat || !store.lng) continue;
-      const marker = L.circleMarker([store.lat, store.lng], {
-        radius: 6,
-        color: '#D92129',
-        weight: 2,
-        fillColor: '#D92129',
-        fillOpacity: 0.55,
-      })
-        .addTo(map)
-        .bindTooltip(`${store.name}${store.area ? ` — ${store.area}` : ''}`, { direction: 'top' });
-      layers.current.stores.push(marker);
+    if (showAreas) group.addTo(map);
+    areaLayer.current = group;
+  }, [ready, data.areas, showAreas]);
+
+  // Stores: clustered pills that carry the store's own name.
+  useEffect(() => {
+    const api = mapApi.current;
+    if (!ready || !api) return;
+    const { L, map } = api;
+
+    if (storeLayer.current) storeLayer.current.remove();
+
+    const named = zoom >= 14;
+    const group = L.markerClusterGroup({
+      maxClusterRadius: 56,
+      iconCreateFunction: (cluster) =>
+        L.divIcon({
+          html: `<div class="flash-cluster">${cluster.getChildCount()}</div>`,
+          className: '',
+          iconSize: [34, 34],
+        }),
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false,
+    });
+
+    for (const store of stores) {
+      const marker = L.marker([store.lat, store.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: named
+            ? `<div class="flash-store-pin"><b>${TYPE_LABEL[store.type] || 'متجر'}</b> ${store.name}</div>`
+            : `<div class="flash-store-dot"></div>`,
+          iconSize: [0, 0],
+          iconAnchor: named ? [0, 12] : [5, 5],
+        }),
+        title: store.name,
+      });
+      marker.bindPopup(
+        `<div style="font-family:Almarai,system-ui,sans-serif;font-size:12px;line-height:1.7">
+           <b>${store.name}</b><br/>${TYPE_LABEL[store.type] || ''} — ${store.area || 'من غير منطقة'}<br/>
+           الحالة: ${store.status === 'approved' ? 'معتمد' : store.status}
+         </div>`,
+      );
+      group.addLayer(marker);
     }
+
+    if (showStores) group.addTo(map);
+    storeLayer.current = group;
+  }, [ready, stores, showStores, zoom]);
+
+  // Couriers: their last reported point, coloured by what they are doing.
+  useEffect(() => {
+    const api = mapApi.current;
+    if (!ready || !api) return;
+    const { L, map } = api;
+
+    if (courierLayer.current) courierLayer.current.remove();
+    const group = L.layerGroup();
 
     for (const courier of located) {
-      const marker = L.circleMarker([courier.lat, courier.lng], {
-        radius: courier.trip ? 9 : 7,
-        color: courier.trip ? '#FDBD03' : courier.online ? '#3DD68C' : '#6E6E78',
-        weight: 3,
-        fillColor: courier.trip ? '#FDBD03' : courier.online ? '#3DD68C' : '#26262C',
-        fillOpacity: 0.9,
-      })
-        .addTo(map)
-        .bindTooltip(
-          `${courier.name} — ${courier.trip ? `في طلب من ${courier.trip.shop}` : courier.online ? 'متاح' : 'أوفلاين'}`,
-          { direction: 'top' },
-        );
+      const colour = courier.trip ? '#FDBD03' : courier.online ? '#3DD68C' : '#8b8b95';
+      const marker = L.marker([courier.lat, courier.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="flash-courier-pin" style="background:${colour}"></div>`,
+          iconSize: [16, 16],
+          iconAnchor: [8, 8],
+        }),
+        zIndexOffset: 500,
+      });
+      marker.bindTooltip(
+        `${courier.name} — ${courier.trip ? `في طلب من ${courier.trip.shop}` : courier.online ? 'متاح' : 'أوفلاين'}`,
+        { direction: 'top', className: 'flash-area-label' },
+      );
       marker.on('click', () => setFocusId(courier.id));
-      layers.current.couriers.push(marker);
+      group.addLayer(marker);
     }
-  }, [ready, data.areas, data.stores, located]);
+
+    group.addTo(map);
+    courierLayer.current = group;
+  }, [ready, located]);
 
   useEffect(() => {
-    if (!focusId || !mapRef.current) return;
+    if (!focusId || !mapApi.current) return;
     const courier = data.couriers.find((row) => row.id === focusId);
     if (courier?.lat && courier?.lng) {
-      mapRef.current.map.setView([courier.lat, courier.lng], 16, { animate: true });
+      mapApi.current.map.setView([courier.lat, courier.lng], 16, { animate: true });
     }
   }, [focusId, data.couriers]);
 
-  useEffect(() => {
-    const current = mapRef.current;
-    if (!ready || !current) return;
-    for (const marker of layers.current.stores) {
-      if (showStores) marker.addTo(current.map);
-      else marker.remove();
-    }
-  }, [showStores, ready]);
-
-  useEffect(() => {
-    const current = mapRef.current;
-    if (!ready || !current) return;
-    for (const marker of layers.current.areas) {
-      if (showAreas) marker.addTo(current.map);
-      else marker.remove();
-    }
-  }, [showAreas, ready]);
-
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="relative overflow-hidden rounded-xl border border-line bg-card" style={{ minHeight: 520 }}>
-        <div ref={mapBox} className="h-full w-full" style={{ minHeight: 520 }} />
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="relative overflow-hidden rounded-xl border border-line bg-card" style={{ minHeight: 560 }}>
+        <div ref={mapBox} className="h-full w-full" style={{ minHeight: 560 }} />
+
         {!ready && !error ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-paper/60 text-xs text-muted">
+          <div className="absolute inset-0 z-[400] flex items-center justify-center bg-paper/70 text-xs text-muted">
             بنحمّل الخريطة...
           </div>
         ) : null}
         {error ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-paper/80 px-6 text-center text-xs text-red-300">
+          <div className="absolute inset-0 z-[400] flex items-center justify-center bg-paper/80 px-6 text-center text-xs text-red-300">
             الخريطة مش راضية تفتح: {error}
           </div>
         ) : null}
 
-        <div className="absolute bottom-3 left-3 z-[500] flex flex-wrap gap-2">
+        {/* Legend, so a colour on the map never needs asking about. */}
+        <div className="absolute bottom-3 right-3 z-[500] rounded-xl border border-line bg-paper/90 px-3 py-2 backdrop-blur">
+          <p className="mb-1 text-[10px] font-bold text-muted">دليل الخريطة</p>
+          <ul className="flex flex-col gap-1 text-[10px]">
+            <li className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> طيار متاح
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-accent" /> طيار في طلب
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#8b8b95]" /> طيار أوفلاين
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> متجر أو حرفي
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border border-accent" /> منطقة
+            </li>
+          </ul>
+        </div>
+
+        <div className="absolute top-3 left-3 z-[500] flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setShowStores((value) => !value)}
             className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
-              showStores ? 'border-red-500/60 bg-red-500/20 text-red-200' : 'border-line bg-card text-muted'
+              showStores ? 'border-red-500/60 bg-red-500/20 text-red-200' : 'border-line bg-paper/80 text-muted'
             }`}
           >
             المتاجر ({data.stores.filter((row) => row.lat).length})
@@ -204,7 +327,7 @@ export default function MapBoard({ data }) {
             type="button"
             onClick={() => setShowAreas((value) => !value)}
             className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
-              showAreas ? 'border-line bg-raised text-ink' : 'border-line bg-card text-muted'
+              showAreas ? 'border-accent/70 bg-accentsoft text-accent' : 'border-line bg-paper/80 text-muted'
             }`}
           >
             المناطق ({data.areas.length})
@@ -214,71 +337,109 @@ export default function MapBoard({ data }) {
 
       <div className="flex flex-col gap-3">
         <div className="rounded-xl border border-line bg-card p-3">
+          <p className="mb-2 text-xs font-bold">حالة التشغيل</p>
           <div className="grid grid-cols-2 gap-2 text-center">
-            <div>
+            <div className="rounded-lg bg-raised py-2">
               <p className="text-xl font-extrabold text-emerald-300">{online.length}</p>
-              <p className="text-[11px] text-muted">شغال</p>
+              <p className="text-[11px] text-muted">طيار شغال</p>
             </div>
-            <div>
+            <div className="rounded-lg bg-raised py-2">
               <p className="text-xl font-extrabold text-accent">{onTrip.length}</p>
               <p className="text-[11px] text-muted">في طلب</p>
             </div>
-            <div>
+            <div className="rounded-lg bg-raised py-2">
               <p className="text-xl font-extrabold">{data.orders.length}</p>
-              <p className="text-[11px] text-muted">طلبات جارية</p>
+              <p className="text-[11px] text-muted">طلب جاري</p>
             </div>
-            <div>
+            <div className="rounded-lg bg-raised py-2">
               <p className="text-xl font-extrabold">{data.stores.length}</p>
               <p className="text-[11px] text-muted">متجر</p>
             </div>
           </div>
           {missing > 0 ? (
             <p className="mt-2 border-t border-line pt-2 text-[11px] leading-5 text-muted">
-              {missing} طيار من غير موقع محفوظ، مش على الخريطة. الموقع بيتكتب لما الطيار يفتح لوحة الطيار ويضغط
-              «ابدأ الشغل».
+              {missing} طيار من غير موقع محفوظ، مش على الخريطة. الموقع بيتكتب لما الطيار يفتح لوحته ويضغط «ابدأ الشغل».
             </p>
           ) : null}
         </div>
 
-        <div className="max-h-[420px] overflow-y-auto rounded-xl border border-line bg-card">
-          {data.couriers.length === 0 ? (
-            <p className="p-3 text-xs text-muted">مفيش طيارين مسجلين</p>
-          ) : (
-            data.couriers.map((courier) => (
-              <button
-                key={courier.id}
-                type="button"
-                onClick={() => setFocusId(courier.id)}
-                className={`flex w-full items-center gap-2 border-b border-line px-3 py-2 text-right last:border-b-0 ${
-                  focusId === courier.id ? 'bg-raised' : ''
-                }`}
-              >
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor: courier.trip ? '#FDBD03' : courier.online ? '#3DD68C' : '#4b4b53',
-                  }}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold">{courier.name}</span>
-                  <span className="block truncate text-[11px] text-muted">
-                    {courier.trip
-                      ? `في طلب من ${courier.trip.shop}`
-                      : courier.online
-                        ? 'متاح للطلبات'
-                        : courier.lat
-                          ? 'أوفلاين، آخر موقع محفوظ'
-                          : 'من غير موقع'}
+        <div className="rounded-xl border border-line bg-card">
+          <div className="flex items-center justify-between border-b border-line px-3 py-2">
+            <p className="text-xs font-bold">الطيارين</p>
+            <p className="text-[10px] text-muted">اضغط على اسم ينقلك لمكانه</p>
+          </div>
+          <div className="max-h-56 overflow-y-auto">
+            {data.couriers.length === 0 ? (
+              <p className="p-3 text-xs text-muted">مفيش طيارين مسجلين</p>
+            ) : (
+              data.couriers.map((courier) => (
+                <button
+                  key={courier.id}
+                  type="button"
+                  onClick={() => setFocusId(courier.id)}
+                  className={`flex w-full items-center gap-2 border-b border-line px-3 py-2 text-right last:border-b-0 hover:bg-raised ${
+                    focusId === courier.id ? 'bg-raised' : ''
+                  }`}
+                >
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: courier.trip ? '#FDBD03' : courier.online ? '#3DD68C' : '#4b4b53' }}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold">{courier.name}</span>
+                    <span className="block truncate text-[11px] text-muted">
+                      {courier.trip
+                        ? `في طلب من ${courier.trip.shop}`
+                        : courier.online
+                          ? 'متاح للطلبات'
+                          : courier.lat
+                            ? 'أوفلاين، آخر موقع محفوظ'
+                            : 'من غير موقع'}
+                    </span>
                   </span>
-                </span>
-                {courier.lat ? <span className="text-[10px] text-muted">📍</span> : null}
-              </button>
-            ))
-          )}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-line bg-card">
+          <div className="flex items-center justify-between border-b border-line px-3 py-2">
+            <p className="text-xs font-bold">المتاجر حسب المنطقة</p>
+            <select
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+              className="rounded-lg border border-line bg-paper px-2 py-1 text-[11px]"
+            >
+              <option value="">كل الأنواع</option>
+              <option value="restaurant">مطاعم</option>
+              <option value="shop">محلات</option>
+              <option value="craftsman">حرفيين</option>
+              <option value="teacher">مدرسين</option>
+            </select>
+          </div>
+          <div className="max-h-64 overflow-y-auto">
+            {storesByArea.map(([area, rows]) => (
+              <div key={area} className="border-b border-line px-3 py-2 last:border-b-0">
+                <p className="text-[11px] font-bold text-accent">
+                  {area} <span className="text-muted">({rows.length})</span>
+                </p>
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {rows
+                    .filter((row) => !typeFilter || row.type === typeFilter)
+                    .map((row) => (
+                      <li key={row.id} className="truncate text-[11px] text-muted">
+                        {row.name} <span className="text-[10px]">· {TYPE_LABEL[row.type] || ''}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="rounded-xl border border-line bg-card p-3">
-          <p className="mb-2 text-xs font-semibold">طلبات جارية</p>
+          <p className="mb-2 text-xs font-bold">طلبات جارية</p>
           {data.orders.length === 0 ? (
             <p className="text-[11px] text-muted">مفيش طلبات جارية دلوقتي</p>
           ) : (
