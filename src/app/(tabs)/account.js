@@ -63,7 +63,7 @@ export default function AccountScreen() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl + insets.bottom + 64 }} showsVerticalScrollIndicator={false}>
         <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
           <Image source={LOGO} style={styles.logo} resizeMode="contain" />
         </View>

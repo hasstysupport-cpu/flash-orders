@@ -233,7 +233,7 @@ export default function HomeScreen() {
 
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl + insets.bottom + 64 }} showsVerticalScrollIndicator={false}>
         <View style={styles.tilesRow}>
           {VERTICALS.map((item) => {
             const active = item.key === vertical;

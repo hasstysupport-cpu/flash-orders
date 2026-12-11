@@ -4,13 +4,18 @@
 
 import { usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from './Icon';
 import { COLORS, ELEVATION, RADIUS } from '../lib/constants';
 
-export default function ComplaintButton({ bottom = 86 }) {
+export default function ComplaintButton({ bottom }) {
   const pathname = usePathname();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  // Never closer to the bottom edge than the gesture bar plus a gap, whatever
+  // the caller passes.
+  const offset = Math.max(bottom ?? 0, 86 + insets.bottom);
 
   // Account already has a support row and the order screen carries its own
   // «مشكلة في الطلب؟» link, so the floating button only duplicates them there.
@@ -20,7 +25,7 @@ export default function ComplaintButton({ bottom = 86 }) {
   return (
     <Pressable
       onPress={() => router.push(`/complaints?screen=${encodeURIComponent(pathname || '')}`)}
-      style={({ pressed }) => [styles.fab, { bottom }, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.fab, { bottom: offset }, pressed && { opacity: 0.85 }]}
       hitSlop={10}
       testID="complaint-button"
       accessibilityRole="button"

@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ComplaintButton from '../../components/ComplaintButton';
 import Icon from '../../components/Icon';
@@ -8,6 +9,12 @@ import { COLORS, FONTS } from '../../lib/constants';
 // Three tabs: what can I order, what did I order, and my account (which is also
 // where a seller or a courier switches to their dashboard).
 export default function TabsLayout() {
+  // The bar has to sit above the phone's gesture bar. Without the bottom inset
+  // the labels end up under the navigation pill and the tabs are half
+  // untappable on a phone using gesture navigation.
+  const insets = useSafeAreaInsets();
+  const barHeight = 64 + insets.bottom;
+
   return (
     <View style={{ flex: 1 }}>
     <Tabs
@@ -19,8 +26,8 @@ export default function TabsLayout() {
           backgroundColor: COLORS.card,
           borderTopColor: COLORS.line,
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
+          height: barHeight,
+          paddingBottom: insets.bottom + 8,
           paddingTop: 7,
         },
         tabBarLabelStyle: { fontFamily: FONTS.semi, fontSize: 11 },
@@ -54,7 +61,7 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
-    <ComplaintButton />
+    <ComplaintButton bottom={barHeight + 16} />
     </View>
   );
 }

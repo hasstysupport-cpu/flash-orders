@@ -61,7 +61,7 @@ export default function MyOrdersScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl, gap: SPACE.md }}
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom + 64, gap: SPACE.md }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

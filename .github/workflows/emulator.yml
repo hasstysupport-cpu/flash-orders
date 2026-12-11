@@ -54,6 +54,10 @@ jobs:
           script: |
             adb shell wm size 720x1600
             adb shell wm density 320
+            # His phone uses gesture navigation, where the bar at the bottom eats
+            # into the app. Test the same style instead of three buttons.
+            adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
+            sleep 3
             adb shell settings put secure show_ime_with_hard_keyboard 0
             node scripts/drive.mjs
       - uses: actions/upload-artifact@v4
