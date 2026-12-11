@@ -4,6 +4,15 @@
 
 import { createAdminClient } from './supabase/server';
 
+// A failed query must never look like an empty list. Two screens tonight showed
+// «مفيش ...» while the rows were there and the query had been refused; the panel
+// read as empty instead of broken. Every read goes through here and throws.
+async function read(query, fallback = []) {
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data ?? fallback;
+}
+
 export async function counts() {
   const supabase = createAdminClient();
 
@@ -44,7 +53,8 @@ export async function lastSevenDays() {
   const since = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000);
   since.setHours(0, 0, 0, 0);
 
-  const { data } = await supabase
+  return read(
+supabase
     .from('orders')
     .select('created_at, total')
     .gte('created_at', since.toISOString())
@@ -79,8 +89,8 @@ export async function listProviders({ type, status } = {}) {
   if (status) query = query.eq('status', status);
 
   const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  return data || [];
+  if (error) throw new Error(error.message),
+  );
 }
 
 export async function getProviderDetail(id) {
@@ -184,7 +194,8 @@ export async function listCategories() {
 
 export async function botStatus() {
   const supabase = createAdminClient();
-  const { data } = await supabase.from('bot_status').select('id, heartbeat, info').eq('id', 1).maybeSingle();
+  return read(
+supabase.from('bot_status').select('id, heartbeat, info').eq('id', 1).maybeSingle();
   return data || null;
 }
 
@@ -201,8 +212,8 @@ export async function listPromos() {
     .select('id, title, subtitle, kicker, image_url, icon, bg_color, target_type, target_id, target_path, active, sort, starts_at, ends_at, created_at')
     .order('sort');
 
-  if (error) throw new Error(error.message);
-  return data || [];
+  if (error) throw new Error(error.message),
+  );
 }
 
 // Everything a banner is allowed to point at, so the panel can offer real
@@ -409,8 +420,9 @@ export async function listComplaints(status) {
     .order('created_at', { ascending: false })
     .limit(200);
   if (status) query = query.eq('status', status);
-  const { data } = await query;
-  return data || [];
+  return read(
+query,
+  );
 }
 
 // --- support inbox ---------------------------------------------------------
@@ -419,23 +431,25 @@ export async function listComplaints(status) {
 
 export async function listSupportTickets() {
   const supabase = createAdminClient();
-  const { data } = await supabase
+  return read(
+supabase
     .from('support_tickets')
     .select('id, user_id, order_id, subject, status, created_at, updated_at, profiles(full_name, phone, role)')
     .order('updated_at', { ascending: false })
-    .limit(100);
-  return data || [];
+    .limit(100),
+  );
 }
 
 export async function listSupportMessages(ticketIds) {
   if (!ticketIds?.length) return [];
   const supabase = createAdminClient();
-  const { data } = await supabase
+  return read(
+supabase
     .from('support_messages')
     .select('id, ticket_id, sender_role, body, photo_url, created_at')
     .in('ticket_id', ticketIds)
-    .order('created_at');
-  return data || [];
+    .order('created_at'),
+  );
 }
 
 // --- settings --------------------------------------------------------------
@@ -445,17 +459,19 @@ export async function listSupportMessages(ticketIds) {
 
 export async function listSettings() {
   const supabase = createAdminClient();
-  const { data } = await supabase.from('app_settings').select('key, value, label, unit, updated_at').order('key');
-  return data || [];
+  return read(
+supabase.from('app_settings').select('key, value, label, unit, updated_at').order('key'),
+  );
 }
 
 // Who can own a complaint. The panel shows these names in the assign list.
 export async function listAdmins() {
   const supabase = createAdminClient();
-  const { data } = await supabase
+  return read(
+supabase
     .from('profiles')
     .select('id, full_name, phone')
     .eq('role', 'admin')
-    .order('full_name');
-  return data || [];
+    .order('full_name'),
+  );
 }
