@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
 import { Empty, Loading, Stars, Txt } from '../../components/ui';
+import ComplaintButton from '../../components/ComplaintButton';
 import { getProvider } from '../../lib/api';
 import { useCart } from '../../lib/cart';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
@@ -73,6 +74,7 @@ export default function VendorScreen() {
 
   return (
     <View style={styles.root}>
+      <ComplaintButton />
       <ScrollView contentContainerStyle={{ paddingBottom: mine ? 150 : SPACE.xxl }} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <Photo uri={shop.cover_url} icon={typeIcon(shop.type)} iconSize={44} style={styles.heroImage} />

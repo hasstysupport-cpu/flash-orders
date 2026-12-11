@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../components/Icon';
 import { Empty, Loading, Txt } from '../components/ui';
+import ComplaintButton from '../components/ComplaintButton';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../lib/constants';
@@ -62,6 +63,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.root}>
+      <ComplaintButton />
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
           <Icon name="chevron-forward" size={22} color={COLORS.ink} />

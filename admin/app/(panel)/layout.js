@@ -12,6 +12,8 @@ const LINKS = [
   { href: '/plans', label: 'الاشتراكات والعمولة' },
   { href: '/users', label: 'المستخدمين' },
   { href: '/requests', label: 'طلبات الخدمة' },
+  { href: '/complaints', label: 'الشكاوى' },
+  { href: '/support', label: 'الدعم' },
   { href: '/areas', label: 'المناطق' },
   { href: '/categories', label: 'التصنيفات' },
   { href: '/promos', label: 'البانرات والعروض' },

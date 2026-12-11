@@ -8,14 +8,16 @@
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { Empty, Loading, Txt } from '../../components/ui';
+import ComplaintButton from '../../components/ComplaintButton';
 import {
   acceptOrderAsCourier,
+  collectAndDeliver,
   getCourierActiveOrder,
   getCourierDelivered,
   getMyProvider,
@@ -40,6 +42,7 @@ export default function CourierDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [collected, setCollected] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -118,12 +121,32 @@ export default function CourierDashboard() {
     }
   };
 
-  const advance = async () => {
+  // Two taps for the whole handoff: one to take it from the shop, one to hand it
+  // over. The amount is prefilled from the order and only changed when the cash
+  // differed, so he never types a number he does not have to.
+  const pickUp = async () => {
     if (!active) return;
     setBusy(true);
     try {
-      await setOrderStatus(active.id, active.status === 'on_the_way' ? 'delivered' : 'on_the_way');
+      await setOrderStatus(active.id, 'picked_up');
       await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deliver = async () => {
+    if (!active) return;
+    setBusy(true);
+    setError('');
+    try {
+      await collectAndDeliver(active.id, {
+        collectedTotal: Number(collected || active.total),
+        deliveryFee: Number(active.delivery_fee || 0),
+      });
+      await load();
+    } catch (caught) {
+      setError(caught.message);
     } finally {
       setBusy(false);
     }
@@ -147,6 +170,7 @@ export default function CourierDashboard() {
 
   return (
     <View style={styles.root}>
+      <ComplaintButton />
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <View style={{ flex: 1 }}>
           <Txt size={12} color={COLORS.muted}>
@@ -226,11 +250,35 @@ export default function CourierDashboard() {
               <Txt size={14} weight="bold" color={COLORS.orange}>
                 {Number(active.total)} ج كاش
               </Txt>
-              <Pressable onPress={advance} disabled={busy} testID="advance-order" style={styles.primaryBtn}>
-                <Txt size={13} weight="bold" color={COLORS.bg}>
-                  {active.status === 'on_the_way' ? 'اتسلّم للعميل' : 'استلمت من المحل'}
-                </Txt>
-              </Pressable>
+              {['accepted', 'preparing'].includes(active.status) ? (
+                <Pressable onPress={pickUp} disabled={busy} testID="pick-up" style={styles.primaryBtn}>
+                  <Txt size={13} weight="bold" color={COLORS.bg}>
+                    تم استلام الطلب من المحل
+                  </Txt>
+                </Pressable>
+              ) : (
+                <View style={{ gap: SPACE.sm }}>
+                  <View style={styles.collectRow}>
+                    <Txt size={11} color={COLORS.muted}>
+                      المبلغ المحصّل
+                    </Txt>
+                    <TextInput
+                      value={collected}
+                      onChangeText={setCollected}
+                      keyboardType="numeric"
+                      placeholder={String(Number(active.total))}
+                      placeholderTextColor={COLORS.faint}
+                      style={styles.collectInput}
+                      textAlign="center"
+                    />
+                  </View>
+                  <Pressable onPress={deliver} disabled={busy} testID="deliver-order" style={styles.primaryBtn}>
+                    <Txt size={13} weight="bold" color={COLORS.bg}>
+                      تم التسليم للزبون
+                    </Txt>
+                  </Pressable>
+                </View>
+              )}
             </View>
           </View>
         ) : null}
@@ -350,6 +398,8 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
   },
   statusPill: { backgroundColor: COLORS.warnSoft, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.md, paddingVertical: 4 },
+  collectRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm },
+  collectInput: { width: 90, height: 38, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.bg, color: COLORS.ink, fontFamily: 'Rubik-Regular', fontSize: 13 },
   primaryBtn: {
     backgroundColor: COLORS.orange,
     borderRadius: RADIUS.pill,

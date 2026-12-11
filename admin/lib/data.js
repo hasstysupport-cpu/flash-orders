@@ -396,3 +396,44 @@ export async function mapData() {
     })),
   };
 }
+
+// --- complaints ------------------------------------------------------------
+// Every complaint any role filed, newest first, with who filed it. No reply is
+// expected on the phone side, so the status is the whole answer.
+
+export async function listComplaints(status) {
+  const supabase = createAdminClient();
+  let query = supabase
+    .from('complaints')
+    .select('id, user_id, role, screen, category, body, photo_url, status, admin_note, created_at, updated_at, profiles(full_name, phone, role)')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (status) query = query.eq('status', status);
+  const { data } = await query;
+  return data || [];
+}
+
+// --- support inbox ---------------------------------------------------------
+// The ticket thread the phone side opens. The panel answers here; a complaint
+// never shows up in this list, they are two different queues on purpose.
+
+export async function listSupportTickets() {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from('support_tickets')
+    .select('id, user_id, order_id, subject, status, created_at, updated_at, profiles(full_name, phone, role)')
+    .order('updated_at', { ascending: false })
+    .limit(100);
+  return data || [];
+}
+
+export async function listSupportMessages(ticketIds) {
+  if (!ticketIds?.length) return [];
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from('support_messages')
+    .select('id, ticket_id, sender_role, body, photo_url, created_at')
+    .in('ticket_id', ticketIds)
+    .order('created_at');
+  return data || [];
+}

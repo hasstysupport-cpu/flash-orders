@@ -183,3 +183,66 @@ export async function deletePromo(formData) {
   await supabase.from('promos').delete().eq('id', id);
   revalidatePath('/promos');
 }
+
+// --- complaints ------------------------------------------------------------
+
+export async function setComplaintStatus(formData) {
+  const id = String(formData.get('id'));
+  const status = String(formData.get('status'));
+  if (!['open', 'fixing', 'closed'].includes(status)) return;
+
+  const supabase = createAdminClient();
+  await supabase
+    .from('complaints')
+    .update({
+      status,
+      updated_at: new Date().toISOString(),
+      fixed_at: status === 'closed' ? new Date().toISOString() : null,
+    })
+    .eq('id', id);
+
+  revalidatePath('/complaints');
+  revalidatePath('/dashboard');
+}
+
+export async function saveComplaintNote(formData) {
+  const id = String(formData.get('id'));
+  const note = String(formData.get('note') || '').trim();
+  if (!id) return;
+
+  const supabase = createAdminClient();
+  await supabase
+    .from('complaints')
+    .update({ admin_note: note || null, updated_at: new Date().toISOString() })
+    .eq('id', id);
+
+  revalidatePath('/complaints');
+}
+
+// --- support inbox ---------------------------------------------------------
+
+export async function replyToSupportTicket(formData) {
+  const ticketId = String(formData.get('ticket_id'));
+  const body = String(formData.get('body') || '').trim();
+  if (!ticketId || !body) return;
+
+  const supabase = createAdminClient();
+  await supabase.from('support_messages').insert({ ticket_id: ticketId, sender_role: 'admin', body });
+  await supabase
+    .from('support_tickets')
+    .update({ status: 'answered', updated_at: new Date().toISOString() })
+    .eq('id', ticketId);
+
+  revalidatePath('/support');
+}
+
+export async function setTicketStatus(formData) {
+  const ticketId = String(formData.get('ticket_id'));
+  const status = String(formData.get('status'));
+  if (!ticketId || !['open', 'answered', 'closed'].includes(status)) return;
+
+  const supabase = createAdminClient();
+  await supabase.from('support_tickets').update({ status, updated_at: new Date().toISOString() }).eq('id', ticketId);
+
+  revalidatePath('/support');
+}

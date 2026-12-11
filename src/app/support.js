@@ -4,7 +4,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../components/Icon';
@@ -15,7 +15,7 @@ import {
   getTicketMessages,
   openTicket,
   replyToTicket,
-  uploadReviewPhoto,
+  uploadSupportPhoto,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../lib/constants';
@@ -82,7 +82,7 @@ export default function SupportScreen() {
       const picked = await ImagePicker.launchImageLibraryAsync({ quality: 0.7 });
       if (picked.canceled) return;
       setBusy(true);
-      const url = await uploadReviewPhoto(profile.id, picked.assets[0].uri);
+      const url = await uploadSupportPhoto(profile.id, picked.assets[0].uri);
       setPhoto(url);
     } catch (caught) {
       setError('الصورة ما اترفعتش: ' + caught.message);
@@ -100,7 +100,7 @@ export default function SupportScreen() {
     setError('');
     try {
       if (openId) {
-        await replyToTicket({ ticketId: openId, userId: profile.id, body });
+        await replyToTicket({ ticketId: openId, userId: profile.id, body, photoUrl: photo });
       } else {
         const ticket = await openTicket({
           userId: profile.id,
@@ -164,9 +164,7 @@ export default function SupportScreen() {
                       {row.body}
                     </Txt>
                     {row.photo_url ? (
-                      <Txt size={10} color={COLORS.orange} style={{ marginTop: 4 }}>
-                        مرفق صورة
-                      </Txt>
+                      <Image source={{ uri: row.photo_url }} style={styles.attachPhoto} />
                     ) : null}
                   </View>
                 );
@@ -229,6 +227,15 @@ export default function SupportScreen() {
               </View>
             </>
           )}
+
+          {openId ? (
+            <Pressable onPress={attach} style={styles.attach}>
+              <Icon name="camera-outline" size={15} color={COLORS.orange} />
+              <Txt size={11} color={photo ? COLORS.ok : COLORS.orange}>
+                {photo ? 'صورة جاهزة للإرسال' : 'أرفق صورة (بطاقة أو مستند)'}
+              </Txt>
+            </Pressable>
+          ) : null}
 
           {error ? (
             <Txt size={12} color={COLORS.danger} align="center">
@@ -299,6 +306,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   attach: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  attachPhoto: { width: 160, height: 120, borderRadius: RADIUS.sm, marginTop: 6 },
   bubble: { padding: SPACE.md, borderRadius: RADIUS.md, borderWidth: 1, maxWidth: '88%' },
   mine: { alignSelf: 'flex-start', backgroundColor: COLORS.raised, borderColor: COLORS.line },
   theirs: { alignSelf: 'flex-end', backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryPressed },

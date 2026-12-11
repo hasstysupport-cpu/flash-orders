@@ -1,5 +1,7 @@
 import { Tabs } from 'expo-router';
+import { View } from 'react-native';
 
+import ComplaintButton from '../../components/ComplaintButton';
 import Icon from '../../components/Icon';
 import { COLORS, FONTS } from '../../lib/constants';
 
@@ -7,6 +9,7 @@ import { COLORS, FONTS } from '../../lib/constants';
 // where a seller or a courier switches to their dashboard).
 export default function TabsLayout() {
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -51,5 +54,7 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    <ComplaintButton />
+    </View>
   );
 }

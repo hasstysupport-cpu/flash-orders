@@ -1024,12 +1024,105 @@ export async function openTicket({ userId, subject, body, orderId, photoUrl }) {
   return ticket;
 }
 
-export function replyToTicket({ ticketId, userId, body }) {
+export function replyToTicket({ ticketId, userId, body, photoUrl }) {
   return run(
     supabase
       .from('support_messages')
-      .insert({ ticket_id: ticketId, sender_id: userId, sender_role: 'customer', body: body.trim() })
+      .insert({
+        ticket_id: ticketId,
+        sender_id: userId,
+        sender_role: 'customer',
+        body: body.trim(),
+        photo_url: photoUrl || null,
+      })
       .select('id')
       .single(),
   );
+}
+
+// Support attachments live in their own private bucket: the sender and the admin
+// can read it, nobody else.
+export async function uploadSupportPhoto(userId, uri) {
+  const response = await fetch(uri);
+  const blob = await response.arrayBuffer();
+  const extension = (uri.split('.').pop() || 'jpg').split('?')[0].toLowerCase();
+  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+  const { error } = await supabase.storage.from('support').upload(path, blob, {
+    contentType: extension === 'png' ? 'image/png' : 'image/jpeg',
+    upsert: false,
+  });
+  if (error) throw new Error(error.message);
+  const { data } = await supabase.storage.from('support').createSignedUrl(path, 60 * 60 * 24 * 30);
+  return data?.signedUrl || null;
+}
+
+// One tap hands the order over: the amount collected is recorded with the state.
+export async function collectAndDeliver(orderId, { collectedTotal, deliveryFee }) {
+  return run(
+    supabase
+      .from('orders')
+      .update({
+        status: 'awaiting_confirmation',
+        delivered_at: new Date().toISOString(),
+        collected_at: new Date().toISOString(),
+        collected_total: collectedTotal,
+        collected_delivery: deliveryFee ?? null,
+      })
+      .eq('id', orderId)
+      .select('id, status, collected_total'),
+  );
+}
+
+// --- complaints ------------------------------------------------------------
+// A complaint is not the support chat. Nobody is waiting for an answer: the row
+// lands in the panel as a ticket with a status, and the status is the answer.
+// Any role can file one from any screen, so the row keeps the screen it came
+// from and the role that filed it.
+
+export const COMPLAINT_CATEGORIES = ['الطلب', 'الأكل', 'الدفع', 'التطبيق', 'الطيار', 'المحل', 'حاجة تانية'];
+
+export function getMyComplaints(userId) {
+  return run(
+    supabase
+      .from('complaints')
+      .select('id, screen, category, body, photo_url, status, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(30),
+  );
+}
+
+export function submitComplaint({ userId, role, screen, category, body, photoUrl }) {
+  const text = (body || '').trim();
+  if (!text) throw new Error('اكتب إيه اللي حصل');
+  return run(
+    supabase
+      .from('complaints')
+      .insert({
+        user_id: userId,
+        role: role || 'customer',
+        screen: screen || null,
+        category: category || null,
+        body: text,
+        photo_url: photoUrl || null,
+      })
+      .select('id, status, created_at')
+      .single(),
+  );
+}
+
+// Complaint photos go in their own private bucket: the person who filed it and
+// the admin can read it, nobody else.
+export async function uploadComplaintPhoto(userId, uri) {
+  const response = await fetch(uri);
+  const blob = await response.arrayBuffer();
+  const extension = (uri.split('.').pop() || 'jpg').split('?')[0].toLowerCase();
+  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+  const { error } = await supabase.storage.from('complaints').upload(path, blob, {
+    contentType: extension === 'png' ? 'image/png' : 'image/jpeg',
+    upsert: false,
+  });
+  if (error) throw new Error(error.message);
+  const { data } = await supabase.storage.from('complaints').createSignedUrl(path, 60 * 60 * 24 * 30);
+  return data?.signedUrl || null;
 }

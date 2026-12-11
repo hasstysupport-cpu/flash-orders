@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import { Empty, Loading, Txt } from '../../components/ui';
+import ComplaintButton from '../../components/ComplaintButton';
 import {
   getEarnings,
   getMyPlan,
@@ -175,6 +176,7 @@ export default function SellerDashboard() {
 
   return (
     <View style={styles.root}>
+      <ComplaintButton />
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <Pressable onPress={() => router.replace('/')} hitSlop={12}>
           <Icon name="chevron-forward" size={22} color={COLORS.ink} />

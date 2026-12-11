@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/Icon';
 import LiveMap from '../../components/LiveMap';
 import { Loading, Txt } from '../../components/ui';
+import ComplaintButton from '../../components/ComplaintButton';
 import { cancelOrder, customerConfirmOrder, customerDisputeOrder, getCourierPublic, getDriverLocation, getOrderFull } from '../../lib/api';
 import { COLORS, ORDER_STATUS_LABEL, ORDER_STEPS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDateTime } from '../../lib/format';
@@ -105,6 +106,7 @@ export default function OrderScreen() {
 
   return (
     <View style={styles.root}>
+      <ComplaintButton />
       <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 300, backgroundColor: COLORS.mapBg }}>
           {markers.length ? (

@@ -1,0 +1,44 @@
+// One button, on every main screen, that files a complaint. It sits above the
+// tab bar so it never covers the thing it is reporting, and it carries the
+// screen it was pressed on so the panel can see where the problem happened.
+
+import { usePathname, useRouter } from 'expo-router';
+import { Pressable, StyleSheet } from 'react-native';
+
+import Icon from './Icon';
+import { COLORS, ELEVATION, RADIUS } from '../lib/constants';
+
+export default function ComplaintButton({ bottom = 86 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  if (pathname === '/complaints') return null;
+
+  return (
+    <Pressable
+      onPress={() => router.push(`/complaints?screen=${encodeURIComponent(pathname || '')}`)}
+      style={({ pressed }) => [styles.fab, { bottom }, pressed && { opacity: 0.85 }]}
+      hitSlop={10}
+      testID="complaint-button"
+      accessibilityRole="button"
+      accessibilityLabel="ابلغ عن مشكلة"
+    >
+      <Icon name="warning-outline" size={19} color={COLORS.card} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  fab: {
+    position: 'absolute',
+    left: 14,
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 40,
+    ...ELEVATION.e2,
+  },
+});

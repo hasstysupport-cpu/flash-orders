@@ -15,7 +15,7 @@ export const PROVIDER_TYPES = {
   restaurant: 'مطعم',
   craftsman: 'حرفي',
   teacher: 'مدرس',
-  driver: 'سواق',
+  driver: 'طيار',
 };
 
 export const PROVIDER_STATUS = {
@@ -51,8 +51,29 @@ export const REQUEST_STATUS = {
 };
 
 export function statusTone(status) {
-  if (['approved', 'delivered', 'completed', 'done'].includes(status)) return 'ok';
-  if (['pending', 'preparing', 'on_the_way', 'arriving', 'in_progress'].includes(status)) return 'warn';
+  if (['approved', 'delivered', 'completed', 'done', 'closed'].includes(status)) return 'ok';
+  if (['pending', 'preparing', 'on_the_way', 'arriving', 'in_progress', 'fixing', 'open', 'answered'].includes(status)) return 'warn';
   if (['suspended', 'cancelled'].includes(status)) return 'danger';
   return 'accent';
 }
+
+// Complaints are their own queue: open is a problem nobody has touched yet,
+// fixing means someone is on it, closed means it was fixed.
+export const COMPLAINT_STATUS = {
+  open: 'مفتوحة',
+  fixing: 'جاري الإصلاح',
+  closed: 'اتقفلت',
+};
+
+export const TICKET_STATUS = {
+  open: 'مفتوحة',
+  answered: 'اترد عليها',
+  closed: 'مقفولة',
+};
+
+export const ROLE_LABELS = {
+  customer: 'عميل',
+  seller: 'تاجر',
+  courier: 'طيار',
+  admin: 'أدمن',
+};
