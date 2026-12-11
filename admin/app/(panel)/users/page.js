@@ -38,7 +38,7 @@ export default async function UsersPage() {
               <td>
                 <ResetCodeButton
                   phone={user.phone || ''}
-                  disabled={!user.phone || user.role === 'admin'}
+                  disabled={!user.phone || user.role === 'admin' || user.is_bot}
                 />
               </td>
             </tr>

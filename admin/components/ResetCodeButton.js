@@ -27,11 +27,13 @@ export default function ResetCodeButton({ phone, disabled }) {
         <span className="text-[11px] font-semibold text-red-600">{state.error}</span>
       ) : null}
       {state?.code ? (
-        <span className="flex flex-col gap-0.5 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-ink">
-          <span className="font-bold" dir="ltr">
+        /* Pale panel, so the digits are given their own dark colour: the
+           theme's ink is near-white and vanished on amber-50. */
+        <span className="flex flex-col items-start gap-0.5 rounded-lg bg-amber-50 px-2.5 py-1.5">
+          <span className="text-base font-bold tracking-[0.3em] text-[#1b1b1b]" dir="ltr">
             {state.code}
           </span>
-          <span className="text-muted">صالح ٣٠ دقيقة، يظهر مرة واحدة بس</span>
+          <span className="text-[11px] text-[#6b6257]">صالح ٣٠ دقيقة، يظهر مرة واحدة بس</span>
         </span>
       ) : null}
     </form>
