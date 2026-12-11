@@ -41,14 +41,14 @@ export const COLORS = {
 export const RADIUS = { sm: 10, md: 14, lg: 20, pill: 999 };
 export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 
-// One family for the whole app: Almarai, SIL Open Font License 1.1, bundled in
-// assets/fonts and loaded in app/_layout.js before the first paint. He rejected
-// Cairo and IBM Plex Sans; this is the clean face that replaced them.
+// One family for the whole app: Cairo, the face the approved rides app is drawn
+// in. Same four weights, same names, bundled in assets/fonts and loaded in
+// app/_layout.js before the first paint.
 export const FONTS = {
-  regular: 'Almarai-Regular',
-  medium: 'Almarai-Regular',
-  semi: 'Almarai-Bold',
-  bold: 'Almarai-ExtraBold',
+  regular: 'Cairo-Regular',
+  medium: 'Cairo-Medium',
+  semi: 'Cairo-SemiBold',
+  bold: 'Cairo-Bold',
 };
 
 // Fuwwah centre, verified against OpenStreetMap (Nominatim, town "فوه").

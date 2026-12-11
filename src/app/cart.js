@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
     marginTop: SPACE.sm,
     minHeight: 64,
     color: COLORS.ink,
-    fontFamily: 'Almarai-Regular',
+    fontFamily: 'Cairo-Regular',
     fontSize: 13,
     backgroundColor: COLORS.bg,
     borderRadius: RADIUS.sm,

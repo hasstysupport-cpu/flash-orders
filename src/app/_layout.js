@@ -109,13 +109,13 @@ function RootNavigator({ rtlNeedsRestart }) {
 }
 
 export default function RootLayout() {
-  // Almarai ships inside the app as four real weights, so the first paint is
-  // already in the right face and nothing is fetched at runtime.
+  // Cairo, the same four weights the rides app uses: the face his approved
+  // screens are drawn in. Bundled, so the first paint is already correct.
   const [fontsLoaded, fontError] = useFonts({
-    'Almarai-Light': require('../../assets/fonts/Almarai-Light.ttf'),
-    'Almarai-Regular': require('../../assets/fonts/Almarai-Regular.ttf'),
-    'Almarai-Bold': require('../../assets/fonts/Almarai-Bold.ttf'),
-    'Almarai-ExtraBold': require('../../assets/fonts/Almarai-ExtraBold.ttf'),
+    'Cairo-Regular': require('../../assets/fonts/Cairo-Regular.ttf'),
+    'Cairo-Medium': require('../../assets/fonts/Cairo-Medium.ttf'),
+    'Cairo-SemiBold': require('../../assets/fonts/Cairo-SemiBold.ttf'),
+    'Cairo-Bold': require('../../assets/fonts/Cairo-Bold.ttf'),
   });
   const [rtlNeedsRestart, setRtlNeedsRestart] = useState(false);
 
