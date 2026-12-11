@@ -1,0 +1,29 @@
+import PanelShell from '@/components/PanelShell';
+
+import { signOut } from '@/app/actions/auth';
+import { requireAdmin } from '@/lib/auth';
+
+const LINKS = [
+  { href: '/dashboard', label: 'الرئيسية' },
+  { href: '/providers', label: 'المتاجر والحرفيين' },
+  { href: '/orders', label: 'الطلبات' },
+  { href: '/couriers', label: 'الطيارين' },
+  { href: '/plans', label: 'الاشتراكات والعمولة' },
+  { href: '/users', label: 'المستخدمين' },
+  { href: '/requests', label: 'طلبات الخدمة' },
+  { href: '/areas', label: 'المناطق' },
+  { href: '/categories', label: 'التصنيفات' },
+  { href: '/promos', label: 'البانرات والعروض' },
+  { href: '/notifications', label: 'الإشعارات' },
+  { href: '/demo', label: 'وضع العرض' },
+];
+
+export default async function PanelLayout({ children }) {
+  const profile = await requireAdmin();
+
+  return (
+    <PanelShell links={LINKS} profile={profile} signOut={signOut}>
+      {children}
+    </PanelShell>
+  );
+}

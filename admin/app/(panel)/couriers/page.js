@@ -1,0 +1,84 @@
+import { setProviderStatus } from '@/app/actions/admin';
+import SubmitButton from '@/components/SubmitButton';
+import { Badge, Card, EmptyRow, Stat, Table } from '@/components/ui';
+import { courierBoard, listCouriers } from '@/lib/data';
+import { PROVIDER_STATUS, formatDateTime, statusTone } from '@/lib/format';
+
+export const dynamic = 'force-dynamic';
+
+export default async function CouriersPage() {
+  const [couriers, board] = await Promise.all([listCouriers(), courierBoard()]);
+  const pending = couriers.filter((row) => row.status === 'pending');
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-xl font-bold">الطيارين</h1>
+        <p className="text-xs text-muted">
+          كل اللي سجّل توصيل، وحالته، ومكانه آخر مرة فتح الشغل
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="شغالين دلوقتي" value={board.online} hint="مفتوحين على لوحة الطيار" />
+        <Stat label="مستنيين موافقة" value={pending.length} hint="لسه مش قادرين يستلموا طلبات" />
+        <Stat label="طلبات النهاردة" value={board.delivered} hint={`${board.taken} اتاخدوا من الطيارين`} />
+        <Stat label="مفتوحة من غير طيار" value={board.open} hint="مستنية حد يستلمها" />
+      </div>
+
+      {pending.length ? (
+        <Card>
+          <p className="mb-2 text-sm font-semibold">طلبات تسجيل جديدة</p>
+          <div className="flex flex-col gap-2">
+            {pending.map((row) => (
+              <div key={row.id} className="flex items-center justify-between gap-3 rounded-lg bg-raised px-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{row.name}</p>
+                  <p className="text-[11px] text-muted">
+                    {row.areas?.name || 'من غير منطقة'} · {row.vehicle_type === 'car' ? 'عربية' : 'توك توك'} ·{' '}
+                    {row.phone || 'من غير رقم'}
+                  </p>
+                </div>
+                <form action={setProviderStatus}>
+                  <input type="hidden" name="id" value={row.id} />
+                  <input type="hidden" name="status" value="approved" />
+                  <SubmitButton>اعتماد</SubmitButton>
+                </form>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
+      <Table head={['الطيار', 'الحالة', 'المركبة', 'المنطقة', 'أونلاين', 'آخر تحديث موقع', 'الانضمام']}>
+        {couriers.length === 0 ? (
+          <EmptyRow colSpan={7}>مفيش طيارين لسه</EmptyRow>
+        ) : (
+          couriers.map((row) => {
+            const location = Array.isArray(row.driver_locations) ? row.driver_locations[0] : row.driver_locations;
+            return (
+              <tr key={row.id}>
+                <td>
+                  <p className="font-semibold">{row.name}</p>
+                  <p className="text-[11px] text-muted">{row.phone || '—'}</p>
+                </td>
+                <td>
+                  <Badge tone={statusTone(row.status)}>{PROVIDER_STATUS[row.status] || row.status}</Badge>
+                </td>
+                <td className="text-xs text-muted">{row.vehicle_type === 'car' ? 'عربية' : 'توك توك'}</td>
+                <td className="text-xs text-muted">{row.areas?.name || '—'}</td>
+                <td>
+                  <Badge tone={location?.is_online ? 'ok' : 'neutral'}>{location?.is_online ? 'شغال' : 'مقفول'}</Badge>
+                </td>
+                <td className="text-xs text-muted">
+                  {location?.updated_at ? formatDateTime(location.updated_at) : '—'}
+                </td>
+                <td className="text-xs text-muted">{formatDateTime(row.created_at)}</td>
+              </tr>
+            );
+          })
+        )}
+      </Table>
+    </div>
+  );
+}

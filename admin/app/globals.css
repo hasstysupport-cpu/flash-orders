@@ -1,0 +1,132 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #f7f7f8;
+  --color-muted: #a3a3ab;
+  --color-line: #26262c;
+  --color-paper: #0a0a0b;
+  --color-card: #16161a;
+  --color-raised: #1f1f24;
+  --color-accent: #fdbd03;
+  --color-accentsoft: #2c2410;
+  --color-danger: #d92129;
+  --font-sans: 'Almarai', 'Segoe UI', system-ui, sans-serif;
+}
+
+html {
+  background-color: var(--color-paper);
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background-color: var(--color-paper);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  text-align: right;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 0.875rem;
+  vertical-align: middle;
+}
+
+th {
+  color: var(--color-muted);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 0.875rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  width: 100%;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------------
+   Phone widths. The panel is RTL and Arabic, so the row label is the first
+   cell (the rightmost one). Tables get a floor width so columns stay readable
+   and scroll inside their own box instead of stretching the page, and the
+   first cell stays put while the rest scrolls under it.
+   --------------------------------------------------------------------------- */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.table-scroll table {
+  min-width: 34rem;
+}
+
+.table-scroll th:first-child,
+.table-scroll td:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--color-card);
+  z-index: 1;
+  box-shadow: -1px 0 0 var(--color-line);
+}
+
+.table-scroll thead th:first-child {
+  z-index: 2;
+}
+
+@media (max-width: 767px) {
+  input:not([type='hidden']),
+  select,
+  textarea,
+  button {
+    min-height: 44px;
+  }
+
+  th,
+  td {
+    padding: 0.55rem 0.6rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  td.max-w-48 {
+    max-width: 11rem;
+  }
+}
+
+/* Flash surface: every card is the same dark plate with a warm edge and one
+   soft shadow, so the panel reads as one product next to the app. */
+.rounded-xl.border.border-line.bg-card {
+  background-image: linear-gradient(180deg, #191920 0%, #141419 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.table-scroll {
+  background-image: linear-gradient(180deg, #17171d 0%, #121216 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+thead th {
+  background-image: linear-gradient(180deg, #1c1c23 0%, #17171d 100%);
+}

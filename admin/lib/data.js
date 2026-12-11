@@ -1,0 +1,324 @@
+// Server-side data reads for the panel. Everything goes through the service
+// role client because the admin panel reads across all users, orders and rides;
+// RLS still protects the mobile app, which never sees this key.
+
+import { createAdminClient } from './supabase/server';
+
+export async function counts() {
+  const supabase = createAdminClient();
+
+  const tables = [
+    'profiles',
+    'providers',
+    'listings',
+    'orders',
+    'rides',
+    'service_requests',
+    'areas',
+    'categories',
+    'push_tokens',
+  ];
+
+  const entries = await Promise.all(
+    tables.map(async (table) => {
+      const { count } = await supabase.from(table).select('*', { count: 'exact', head: true });
+      return [table, count || 0];
+    }),
+  );
+
+  const { count: pendingProviders } = await supabase
+    .from('providers')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'pending');
+
+  const { count: openOrders } = await supabase
+    .from('orders')
+    .select('*', { count: 'exact', head: true })
+    .in('status', ['placed', 'accepted', 'preparing', 'on_the_way']);
+
+  return { ...Object.fromEntries(entries), pendingProviders: pendingProviders || 0, openOrders: openOrders || 0 };
+}
+
+export async function lastSevenDays() {
+  const supabase = createAdminClient();
+  const since = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000);
+  since.setHours(0, 0, 0, 0);
+
+  const { data } = await supabase
+    .from('orders')
+    .select('created_at, total')
+    .gte('created_at', since.toISOString())
+    .limit(2000);
+
+  const buckets = new Map();
+  for (let index = 0; index < 7; index += 1) {
+    const day = new Date(since.getTime() + index * 24 * 60 * 60 * 1000);
+    buckets.set(day.toISOString().slice(0, 10), { day: day.toISOString().slice(0, 10), orders: 0, total: 0 });
+  }
+
+  for (const row of data || []) {
+    const key = String(row.created_at).slice(0, 10);
+    const bucket = buckets.get(key);
+    if (!bucket) continue;
+    bucket.orders += 1;
+    bucket.total += Number(row.total || 0);
+  }
+
+  return [...buckets.values()];
+}
+
+export async function listProviders({ type, status } = {}) {
+  const supabase = createAdminClient();
+  let query = supabase
+    .from('providers')
+    .select('id, name, type, status, rating, rating_count, is_open, is_bot, phone, created_at, areas(name), categories(name)')
+    .order('created_at', { ascending: false })
+    .limit(200);
+
+  if (type) query = query.eq('type', type);
+  if (status) query = query.eq('status', status);
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function getProviderDetail(id) {
+  const supabase = createAdminClient();
+
+  const { data: provider } = await supabase
+    .from('providers')
+    .select('id, name, type, status, bio, phone, rating, rating_count, is_open, is_bot, delivery_fee, min_order, base_price, created_at, areas(name), categories(name)')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!provider) return null;
+
+  const { data: listings } = await supabase
+    .from('listings')
+    .select('id, title, price, available, kind')
+    .eq('provider_id', id)
+    .order('sort');
+
+  const { data: orders } = await supabase
+    .from('orders')
+    .select('id, status, total, created_at')
+    .eq('provider_id', id)
+    .order('created_at', { ascending: false })
+    .limit(10);
+
+  return { provider, listings: listings || [], orders: orders || [] };
+}
+
+export async function listUsers() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, phone, role, is_bot, created_at')
+    .order('created_at', { ascending: false })
+    .limit(200);
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function listOrders() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('id, status, total, payment, address_note, created_at, providers!orders_provider_id_fkey(name), areas(name), couriers:providers!orders_courier_id_fkey(name)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function listRides() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('rides')
+    .select('id, status, vehicle, pickup_text, drop_text, offered_price, final_price, created_at, providers(name)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function listRequests() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('service_requests')
+    .select('id, kind, status, description, preferred_time, created_at, providers(name), areas(name)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function listAreas() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('areas')
+    .select('id, name, parent, zone, lat, lng, active')
+    .order('zone')
+    .order('name');
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function listCategories() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('categories')
+    .select('id, kind, name, icon, sort')
+    .order('kind')
+    .order('sort');
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function botStatus() {
+  const supabase = createAdminClient();
+  const { data } = await supabase.from('bot_status').select('id, heartbeat, info').eq('id', 1).maybeSingle();
+  return data || null;
+}
+
+export async function tokenCounts() {
+  const supabase = createAdminClient();
+  const { count: total } = await supabase.from('push_tokens').select('*', { count: 'exact', head: true });
+  return { total: total || 0 };
+}
+
+export async function listPromos() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('promos')
+    .select('id, title, subtitle, kicker, image_url, icon, bg_color, target_type, target_id, target_path, active, sort, starts_at, ends_at, created_at')
+    .order('sort');
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+// Everything a banner is allowed to point at, so the panel can offer real
+// choices instead of asking someone to type a UUID.
+export async function listPromoTargets() {
+  const supabase = createAdminClient();
+  const [providers, categories] = await Promise.all([
+    supabase.from('providers').select('id, name, type').eq('status', 'approved').order('name').limit(500),
+    supabase.from('categories').select('id, name, kind').order('kind').order('name'),
+  ]);
+
+  return { providers: providers.data || [], categories: categories.data || [] };
+}
+
+// --- orders app: couriers and plans ---------------------------------------
+
+export async function listCouriers() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('providers')
+    .select('id, name, status, phone, vehicle_type, created_at, areas(name), driver_locations(lat, lng, is_online, updated_at)')
+    .eq('type', 'driver')
+    .order('created_at', { ascending: false })
+    .limit(200);
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+export async function listPlans() {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from('plans')
+    .select('id, code, name, price, period, commission_pct, active')
+    .order('price');
+
+  if (error) throw new Error(error.message);
+
+  const rows = data || [];
+  const withCounts = await Promise.all(
+    rows.map(async (plan) => {
+      const { count } = await supabase
+        .from('providers')
+        .select('*', { count: 'exact', head: true })
+        .eq('plan_id', plan.id);
+      return { ...plan, sellers: count || 0 };
+    }),
+  );
+
+  const { count: unassigned } = await supabase
+    .from('providers')
+    .select('*', { count: 'exact', head: true })
+    .is('plan_id', null)
+    .neq('type', 'driver');
+
+  return { plans: withCounts, unassigned: unassigned || 0 };
+}
+
+// What the platform actually earns, from the two models he chose: a percentage
+// of every delivered order for a commission seller, and a flat monthly price for
+// a subscriber. Cash of the order itself never passes through the platform.
+export async function platformEarnings() {
+  const supabase = createAdminClient();
+  const since = new Date();
+  since.setDate(1);
+  since.setHours(0, 0, 0, 0);
+
+  const { data: delivered } = await supabase
+    .from('orders')
+    .select('id, total, provider_id, created_at, providers(name, plan_id, plans(code, price, commission_pct))')
+    .eq('status', 'delivered')
+    .gte('created_at', since.toISOString())
+    .limit(1000);
+
+  const rows = delivered || [];
+  const commission = rows.reduce((sum, order) => {
+    const plan = order.providers?.plans;
+    if (!plan || plan.code !== 'commission') return sum;
+    return sum + (Number(order.total || 0) * Number(plan.commission_pct || 0)) / 100;
+  }, 0);
+
+  const { data: subscribers } = await supabase
+    .from('providers')
+    .select('id, plans(code, price)')
+    .eq('status', 'approved')
+    .limit(1000);
+
+  const monthly = (subscribers || []).reduce((sum, row) => {
+    if (row.plans?.code !== 'monthly') return sum;
+    return sum + Number(row.plans.price || 0);
+  }, 0);
+
+  return { commission, monthly, deliveredThisMonth: rows.length };
+}
+
+export async function courierBoard() {
+  const supabase = createAdminClient();
+  const since = new Date();
+  since.setHours(0, 0, 0, 0);
+
+  const { count: online } = await supabase
+    .from('driver_locations')
+    .select('*', { count: 'exact', head: true })
+    .eq('is_online', true);
+
+  const { data: today } = await supabase
+    .from('orders')
+    .select('id, delivery_fee, total, courier_id, status')
+    .gte('created_at', since.toISOString())
+    .limit(500);
+
+  const rows = today || [];
+  return {
+    online: online || 0,
+    taken: rows.filter((row) => row.courier_id).length,
+    delivered: rows.filter((row) => row.status === 'delivered').length,
+    open: rows.filter((row) => !row.courier_id && ['placed', 'accepted', 'preparing'].includes(row.status)).length,
+  };
+}
