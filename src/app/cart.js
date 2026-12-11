@@ -10,14 +10,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Icon from '../../components/Icon';
-import Photo from '../../components/Photo';
-import { Empty, Txt } from '../../components/ui';
-import { createOrder, getProvider } from '../../lib/api';
-import { useAuth } from '../../lib/auth';
-import { useCart } from '../../lib/cart';
-import { COLORS, RADIUS, SPACE } from '../../lib/constants';
-import { DEMO_LINE } from '../../lib/legal';
+import Icon from '../components/Icon';
+import Photo from '../components/Photo';
+import { Empty, Txt } from '../components/ui';
+import { createOrder, getProvider } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { useCart } from '../lib/cart';
+import { COLORS, RADIUS, SPACE } from '../lib/constants';
+import { DEMO_LINE } from '../lib/legal';
 
 export default function CartScreen() {
   const router = useRouter();
