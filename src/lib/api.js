@@ -898,3 +898,73 @@ export function saveAddress({ id, userId, label, areaId, lat, lng, addressText, 
 export function deleteAddress(id) {
   return run(supabase.from('addresses').delete().eq('id', id));
 }
+
+// --- reviews, photos and reactions ---------------------------------------
+// A review belongs to a delivered order, carries up to a few photos, and can be
+// reacted to once per person. The shop's average is recomputed by the database
+// on every insert, update or delete, so nothing here writes a rating number.
+
+export function getProviderReviews(providerId) {
+  return run(
+    supabase
+      .from('reviews')
+      .select('id, rating, comment, photos, created_at, customer_id, profiles(full_name), review_reactions(user_id, reaction)')
+      .eq('provider_id', providerId)
+      .eq('hidden', false)
+      .order('created_at', { ascending: false })
+      .limit(40),
+  );
+}
+
+export function getOrderReview(orderId) {
+  return run(supabase.from('reviews').select('id, rating, comment, photos').eq('order_id', orderId).maybeSingle());
+}
+
+// The photo goes to storage first; the row keeps the public URL. A failed upload
+// is reported as itself instead of being swallowed into a review without a photo.
+export async function uploadReviewPhoto(userId, uri) {
+  const response = await fetch(uri);
+  const blob = await response.arrayBuffer();
+  const extension = (uri.split('.').pop() || 'jpg').split('?')[0].toLowerCase();
+  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+  const { error } = await supabase.storage.from('reviews').upload(path, blob, {
+    contentType: extension === 'png' ? 'image/png' : 'image/jpeg',
+    upsert: false,
+  });
+  if (error) throw new Error(error.message);
+  const { data } = supabase.storage.from('reviews').getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export async function submitReview({ orderId, customerId, providerId, rating, comment, photos }) {
+  const { data, error } = await supabase
+    .from('reviews')
+    .insert({
+      order_id: orderId,
+      customer_id: customerId,
+      provider_id: providerId,
+      rating,
+      comment: comment?.trim() || null,
+      photos: photos || [],
+    })
+    .select('id, rating, comment, photos')
+    .single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function reactToReview(reviewId, userId, reaction) {
+  const existing = await run(
+    supabase.from('review_reactions').select('id, reaction').eq('review_id', reviewId).eq('user_id', userId).maybeSingle(),
+  );
+  if (existing?.id) {
+    if (existing.reaction === reaction) {
+      await run(supabase.from('review_reactions').delete().eq('id', existing.id));
+      return { reaction: null };
+    }
+    await run(supabase.from('review_reactions').update({ reaction }).eq('id', existing.id));
+    return { reaction };
+  }
+  await run(supabase.from('review_reactions').insert({ review_id: reviewId, user_id: userId, reaction }));
+  return { reaction };
+}

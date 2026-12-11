@@ -311,6 +311,15 @@ export default function OrderScreen() {
             </Txt>
           ) : null}
 
+          {['delivered', 'confirmed'].includes(order.status) ? (
+            <Pressable onPress={() => router.push(`/review/${order.id}`)} style={styles.reviewBtn}>
+              <Icon name="star" size={16} color={COLORS.bg} />
+              <Txt size={13} weight="bold" color={COLORS.bg}>
+                قيّم الطلب
+              </Txt>
+            </Pressable>
+          ) : null}
+
           {order.status === 'disputed' ? (
             <Txt size={12} color={COLORS.warn} align="center" style={{ marginTop: SPACE.md }}>
               الطلب في مراجعة مع فريق فلاش
@@ -423,6 +432,16 @@ const styles = StyleSheet.create({
     fontFamily: 'Rubik-Regular',
     fontSize: 12,
     paddingHorizontal: SPACE.sm,
+  },
+  reviewBtn: {
+    marginTop: SPACE.md,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: COLORS.orange,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACE.sm,
   },
   cancel: { alignItems: 'center', paddingVertical: SPACE.md },
 });
