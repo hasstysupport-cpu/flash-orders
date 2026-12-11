@@ -732,3 +732,169 @@ export async function findPromoCode(code, subtotal, providerId) {
 
   return { code: row.code, discount, kind: row.kind, value: Number(row.value) };
 }
+
+// --- notifications ---------------------------------------------------------
+// The database writes a row on every order state change (see the migration), so
+// the app only reads them and marks them read. No push token needed for the
+// list to be right.
+
+export function getNotifications(userId, limit = 40) {
+  return run(
+    supabase
+      .from('notifications')
+      .select('id, order_id, kind, title, body, read_at, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(limit),
+  );
+}
+
+export async function unreadNotifications(userId) {
+  const { count, error } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .is('read_at', null);
+  if (error) return 0;
+  return count || 0;
+}
+
+export function markNotificationRead(id) {
+  return run(supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id));
+}
+
+export function markAllNotificationsRead(userId) {
+  return run(
+    supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', userId).is('read_at', null),
+  );
+}
+
+// --- the order's own actions ----------------------------------------------
+// Cancelling is only allowed before a courier takes the order; the database
+// refuses anything else, so the app asks and reports what came back.
+
+export async function cancelOrder(orderId, reason) {
+  const { data } = await supabase.auth.getUser();
+  return run(
+    supabase
+      .from('orders')
+      .update({
+        status: 'cancelled',
+        cancel_reason: reason || null,
+        cancelled_by: data?.user?.id ?? null,
+      })
+      .eq('id', orderId)
+      .select('id, status, cancelled_at'),
+  );
+}
+
+export function customerConfirmOrder(orderId) {
+  return run(
+    supabase
+      .from('orders')
+      .update({ status: 'confirmed', confirmed_at: new Date().toISOString() })
+      .eq('id', orderId)
+      .select('id, status, confirmed_at'),
+  );
+}
+
+export function customerDisputeOrder(orderId, reason) {
+  return run(
+    supabase
+      .from('orders')
+      .update({ status: 'disputed', disputed_at: new Date().toISOString(), dispute_reason: reason || null })
+      .eq('id', orderId)
+      .select('id, status, disputed_at'),
+  );
+}
+
+export function sellerAcceptOrder(orderId) {
+  return run(supabase.from('orders').update({ status: 'accepted' }).eq('id', orderId).select('id, status'));
+}
+
+export function sellerRejectOrder(orderId, reason) {
+  return run(
+    supabase
+      .from('orders')
+      .update({ status: 'rejected', rejected_at: new Date().toISOString(), reject_reason: reason || null })
+      .eq('id', orderId)
+      .select('id, status'),
+  );
+}
+
+// --- order chat -----------------------------------------------------------
+export function getOrderMessages(orderId) {
+  return run(
+    supabase
+      .from('order_messages')
+      .select('id, sender_id, sender_role, body, reported, created_at')
+      .eq('order_id', orderId)
+      .order('created_at'),
+  );
+}
+
+export function sendOrderMessage({ orderId, senderId, senderRole, body }) {
+  return run(
+    supabase
+      .from('order_messages')
+      .insert({ order_id: orderId, sender_id: senderId, sender_role: senderRole, body: body.trim() })
+      .select('id, body, created_at')
+      .single(),
+  );
+}
+
+export function reportOrderMessage(id, reason) {
+  return run(supabase.from('order_messages').update({ reported: true, report_reason: reason || null }).eq('id', id));
+}
+
+// --- favourites and saved addresses --------------------------------------
+export function getFavourites(userId) {
+  return run(
+    supabase
+      .from('favourites')
+      .select('id, provider_id, created_at, providers(id, name, type, cover_url, rating, rating_count, delivery_fee, min_order, is_open)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+  );
+}
+
+export async function toggleFavourite(userId, providerId) {
+  const existing = await run(
+    supabase.from('favourites').select('id').eq('user_id', userId).eq('provider_id', providerId).maybeSingle(),
+  );
+  if (existing?.id) {
+    await run(supabase.from('favourites').delete().eq('id', existing.id));
+    return { saved: false };
+  }
+  await run(supabase.from('favourites').insert({ user_id: userId, provider_id: providerId }));
+  return { saved: true };
+}
+
+export function getAddresses(userId) {
+  return run(
+    supabase
+      .from('addresses')
+      .select('id, label, area_id, lat, lng, address_text, notes, is_default, areas(name)')
+      .eq('user_id', userId)
+      .order('created_at'),
+  );
+}
+
+export function saveAddress({ id, userId, label, areaId, lat, lng, addressText, notes, isDefault }) {
+  const row = {
+    user_id: userId,
+    label: label || 'البيت',
+    area_id: areaId || null,
+    lat: lat ?? null,
+    lng: lng ?? null,
+    address_text: addressText,
+    notes: notes || null,
+    is_default: Boolean(isDefault),
+  };
+  if (id) return run(supabase.from('addresses').update(row).eq('id', id).select().single());
+  return run(supabase.from('addresses').insert(row).select().single());
+}
+
+export function deleteAddress(id) {
+  return run(supabase.from('addresses').delete().eq('id', id));
+}
