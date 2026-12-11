@@ -21,13 +21,14 @@ import {
   getProviderListings,
   getProviderOrders,
   setMyPlan,
+  sellerRejectOrder,
   setOrderStatus,
   updateMyProvider,
   uploadImage,
   upsertListing,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { COLORS, ORDER_STATUS_LABEL, PLAN_LABEL, RADIUS, SPACE } from '../../lib/constants';
+import { COLORS, FONTS, ORDER_STATUS_LABEL, PLAN_LABEL, RADIUS, SPACE } from '../../lib/constants';
 
 const NEXT = {
   placed: { status: 'accepted', label: 'اقبل الطلب' },
@@ -50,6 +51,8 @@ export default function SellerDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [rejectFor, setRejectFor] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [newItem, setNewItem] = useState({ title: '', price: '', image_url: null });
   const [busy, setBusy] = useState(false);
 
@@ -115,6 +118,28 @@ export default function SellerDashboard() {
     try {
       await setOrderStatus(order.id, next.status);
       await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Refusing an order needs a reason: the customer reads it, and the panel keeps
+  // it. Two taps, no menu.
+  const reject = async (order) => {
+    const reason = rejectReason.trim();
+    if (!reason) {
+      setError('اكتب سبب الرفض الأول');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await sellerRejectOrder(order.id, reason);
+      setRejectFor(null);
+      setRejectReason('');
+      await load();
+    } catch (caught) {
+      setError(caught.message);
     } finally {
       setBusy(false);
     }
@@ -328,6 +353,39 @@ export default function SellerDashboard() {
                   </Txt>
                 </Pressable>
               ) : null}
+              {['placed', 'accepted'].includes(order.status) ? (
+                <Pressable
+                  onPress={() => {
+                    setRejectFor(rejectFor === order.id ? null : order.id);
+                    setRejectReason('');
+                  }}
+                  disabled={busy}
+                  testID={`reject-${order.id}`}
+                  style={styles.rejectBtn}
+                >
+                  <Txt size={12} weight="semi" color={COLORS.danger}>
+                    رفض الطلب
+                  </Txt>
+                </Pressable>
+              ) : null}
+              {rejectFor === order.id ? (
+                <View style={styles.rejectBox}>
+                  <TextInput
+                    value={rejectReason}
+                    onChangeText={setRejectReason}
+                    placeholder="السبب (مثال: خلصت المكونات)"
+                    placeholderTextColor={COLORS.faint}
+                    textAlign="right"
+                    style={styles.rejectInput}
+                    testID={`reject-reason-${order.id}`}
+                  />
+                  <Pressable onPress={() => reject(order)} disabled={busy} testID={`reject-confirm-${order.id}`} style={styles.rejectConfirm}>
+                    <Txt size={11} weight="bold" color={COLORS.card}>
+                      ابعت الرفض
+                    </Txt>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
           </View>
         ))}
@@ -473,6 +531,10 @@ const styles = StyleSheet.create({
   orderTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm },
   orderFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACE.md },
   statusPill: { backgroundColor: COLORS.warnSoft, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.md, paddingVertical: 4 },
+  rejectBtn: { paddingVertical: 8, paddingHorizontal: 10, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.dangerSoft },
+  rejectBox: { gap: 6, marginTop: 4 },
+  rejectInput: { borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.bg, paddingHorizontal: 10, paddingVertical: 8, color: COLORS.ink, fontFamily: FONTS.regular, fontSize: 12 },
+  rejectConfirm: { backgroundColor: COLORS.danger, borderRadius: RADIUS.sm, paddingVertical: 9, alignItems: 'center' },
   actionBtn: { backgroundColor: COLORS.orange, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: 8 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   input: {
