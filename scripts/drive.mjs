@@ -9,7 +9,7 @@
 //   - poll for the text the next step needs instead of trusting a fixed sleep.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 
 const OUT = 'screens';
 const PKG = 'app.flash.orders';
@@ -40,6 +40,28 @@ function adb(args, { allowFail = false } = {}) {
 }
 
 const sleep = (ms) => execFileSync('sleep', [String(ms / 1000)]);
+
+// The workflow downloads the APK artifact but nothing installs it. That is why
+// the first pass photographed the Android launcher instead of the app: the
+// package was never on the device.
+function installApk() {
+  let apks = [];
+  try {
+    apks = readdirSync('apk').filter((name) => name.endsWith('.apk'));
+  } catch {
+    apks = [];
+  }
+  if (!apks.length) {
+    note('no APK found in apk/ — nothing to install');
+    return false;
+  }
+  for (const name of apks) {
+    const output = adb(['install', '-r', '-t', `apk/${name}`], { allowFail: true });
+    note(`install ${name}: ${(output || '').trim().split('\n').slice(-1)[0]}`);
+    if (/Success/i.test(output)) return true;
+  }
+  return false;
+}
 
 function parseNodes(xml) {
   const nodes = [];
@@ -366,6 +388,7 @@ function sellerPass() {
 }
 
 try {
+  installApk();
   customerPass();
   sellerPass();
   courierPass();
