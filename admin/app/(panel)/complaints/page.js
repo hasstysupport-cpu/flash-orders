@@ -4,7 +4,7 @@ import { saveComplaintNote, setComplaintStatus } from '@/app/actions/admin';
 import SubmitButton from '@/components/SubmitButton';
 import { Badge, EmptyRow, Table } from '@/components/ui';
 import { listComplaints } from '@/lib/data';
-import { COMPLAINT_STATUS, ROLE_LABELS, formatDateTime, statusTone } from '@/lib/format';
+import { COMPLAINT_STATUS, ROLE_LABELS, formatDateTime, screenLabel, statusTone } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,7 +57,7 @@ export default async function ComplaintsPage({ searchParams }) {
                   {ROLE_LABELS[row.profiles?.role || row.role] || row.role} · {row.profiles?.phone || ''}
                 </div>
               </td>
-              <td className="text-xs text-muted">{row.screen || '—'}</td>
+              <td className="text-xs text-muted">{screenLabel(row.screen)}</td>
               <td className="text-xs">{row.category || '—'}</td>
               <td className="max-w-80 text-xs">
                 <div className="whitespace-pre-wrap">{row.body}</div>

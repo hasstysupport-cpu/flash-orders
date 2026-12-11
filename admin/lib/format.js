@@ -77,3 +77,29 @@ export const ROLE_LABELS = {
   courier: 'طيار',
   admin: 'أدمن',
 };
+
+// The complaint carries the route the person was on. The panel shows it in
+// words, because a route is not something anyone should have to decode.
+export const SCREEN_LABELS = {
+  '/': 'الرئيسية',
+  '/orders': 'طلباتي',
+  '/account': 'حسابي',
+  '/cart': 'السلة',
+  '/offers': 'العروض',
+  '/notifications': 'الإشعارات',
+  '/support': 'الدعم',
+  '/courier': 'لوحة الطيار',
+  '/seller': 'لوحة المحل',
+  '/profile-edit': 'تعديل البيانات',
+  '/account/delete': 'حذف الحساب',
+  '/complaints': 'الإبلاغ عن مشكلة',
+};
+
+export function screenLabel(route) {
+  if (!route) return '—';
+  if (SCREEN_LABELS[route]) return SCREEN_LABELS[route];
+  if (route.startsWith('/order')) return 'صفحة الطلب';
+  if (route.startsWith('/vendor') || route.startsWith('/store')) return 'صفحة المحل';
+  if (route.startsWith('/review')) return 'التقييم';
+  return route;
+}
