@@ -329,7 +329,7 @@ export async function courierBoard() {
 export async function mapData() {
   const supabase = createAdminClient();
 
-  const [couriers, locations, providers, areas, orders] = await Promise.all([
+  const [couriers, locations, providers, areas, orders, landmarks] = await Promise.all([
     supabase.from('providers').select('id, name, status, phone, type').eq('type', 'driver').limit(300),
     supabase.from('driver_locations').select('driver_id, lat, lng, is_online, updated_at').limit(500),
     supabase.from('providers').select('id, name, type, status, lat, lng, confidence, verified, coord_precision, address_text, imported_at, areas(name, lat, lng)').neq('type', 'driver').limit(600),
@@ -339,6 +339,7 @@ export async function mapData() {
       .select('id, status, total, created_at, courier_id, providers!orders_provider_id_fkey(name), areas(name)')
       .in('status', ['placed', 'accepted', 'preparing', 'on_the_way'])
       .limit(100),
+    supabase.from('landmarks').select('id, name, kind, area_text, lat, lng, confidence, verified').limit(400),
   ]);
 
   const byDriver = new Map((locations.data || []).map((row) => [row.driver_id, row]));
@@ -383,6 +384,7 @@ export async function mapData() {
       area: row.areas?.name ?? null,
     })),
     areas: areas.data || [],
+    landmarks: (landmarks.data || []).filter((row) => row.lat && row.lng),
     orders: (orders.data || []).map((row) => ({
       id: row.id,
       status: row.status,

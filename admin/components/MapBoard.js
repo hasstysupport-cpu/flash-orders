@@ -37,6 +37,9 @@ const STYLE = `
 .flash-store-pin b{font-weight:800}
 .flash-courier-pin{width:16px;height:16px;border-radius:999px;border:3px solid #0a0a0b;
   box-shadow:0 0 0 2px rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.5)}
+.flash-landmark{display:flex;align-items:center;justify-content:center;width:14px;height:14px;
+  border-radius:4px;background:rgba(10,10,11,.9);border:1px solid #7dd3fc;color:#7dd3fc;
+  font-size:9px;line-height:1;font-weight:700}
 .flash-store-candidate{background:rgba(10,10,11,.85);border:1px dashed #FDBD03;color:#FDBD03}
 .flash-store-candidate-dot{background:transparent;border:1.5px dashed #FDBD03}
 .flash-store-dot{width:9px;height:9px;border-radius:999px;background:#D92129;
@@ -92,11 +95,13 @@ export default function MapBoard({ data }) {
   const courierLayer = useRef(null);
   const storeLayer = useRef(null);
   const areaLayer = useRef(null);
+  const landmarkLayer = useRef(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [focusId, setFocusId] = useState(null);
   const [showStores, setShowStores] = useState(true);
   const [showAreas, setShowAreas] = useState(true);
+  const [showLandmarks, setShowLandmarks] = useState(true);
   const [typeFilter, setTypeFilter] = useState('');
   const [zoom, setZoom] = useState(12);
 
@@ -279,6 +284,36 @@ export default function MapBoard({ data }) {
     courierLayer.current = group;
   }, [ready, located]);
 
+  // Landmarks: the things a courier actually navigates by. Their own layer, so
+  // they can be switched off when the operator wants the shops alone.
+  useEffect(() => {
+    const api = mapApi.current;
+    if (!ready || !api) return;
+    const { L, map } = api;
+
+    if (landmarkLayer.current) landmarkLayer.current.remove();
+    const group = L.layerGroup();
+
+    for (const landmark of data.landmarks || []) {
+      const marker = L.marker([landmark.lat, landmark.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: '<div class="flash-landmark">⌖</div>',
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
+        }),
+      });
+      marker.bindTooltip(`${landmark.name}${landmark.area_text ? ' — ' + landmark.area_text : ''}`, {
+        direction: 'top',
+        className: 'flash-area-label',
+      });
+      group.addLayer(marker);
+    }
+
+    if (showLandmarks) group.addTo(map);
+    landmarkLayer.current = group;
+  }, [ready, data.landmarks, showLandmarks]);
+
   useEffect(() => {
     if (!focusId || !mapApi.current) return;
     const courier = data.couriers.find((row) => row.id === focusId);
@@ -320,6 +355,9 @@ export default function MapBoard({ data }) {
               <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> متجر أو حرفي
             </li>
             <li className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm border border-sky-400 text-[8px] text-sky-300">⌖</span> معلم
+            </li>
+            <li className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full border border-dashed border-accent" /> مرشح غير موثّق
             </li>
             <li className="flex items-center gap-1.5">
@@ -329,6 +367,15 @@ export default function MapBoard({ data }) {
         </div>
 
         <div className="absolute top-3 left-3 z-[500] flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowLandmarks((value) => !value)}
+            className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              showLandmarks ? 'border-sky-400/70 bg-sky-400/15 text-sky-200' : 'border-line bg-paper/80 text-muted'
+            }`}
+          >
+            المعالم ({(data.landmarks || []).length})
+          </button>
           <button
             type="button"
             onClick={() => setShowStores((value) => !value)}
