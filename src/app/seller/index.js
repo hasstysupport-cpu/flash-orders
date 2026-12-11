@@ -1,0 +1,410 @@
+// لوحة المتجر — what a seller opens in the morning.
+//
+// One screen with the three things a seller does: open or close the shop, take
+// the orders that came in, and manage what he lists. Everything is his own
+// data; nothing here shows another seller's numbers.
+
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import Icon from '../../components/Icon';
+import { Empty, Loading, Txt } from '../../components/ui';
+import {
+  getEarnings,
+  getMyPlan,
+  getMyProvider,
+  getProviderListings,
+  getProviderOrders,
+  setOrderStatus,
+  updateMyProvider,
+  upsertListing,
+} from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { COLORS, ORDER_STATUS_LABEL, PLAN_LABEL, RADIUS, SPACE } from '../../lib/constants';
+
+const NEXT = {
+  placed: { status: 'accepted', label: 'اقبل الطلب' },
+  accepted: { status: 'preparing', label: 'ابدأ التجهيز' },
+  preparing: { status: 'on_the_way', label: 'سلّمه للطيار' },
+  on_the_way: { status: 'delivered', label: 'اتسلّم' },
+};
+
+export default function SellerDashboard() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+
+  const [shop, setShop] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [items, setItems] = useState([]);
+  const [earnings, setEarnings] = useState([]);
+  const [plan, setPlan] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [newItem, setNewItem] = useState({ title: '', price: '' });
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const provider = await getMyProvider(user.id);
+      if (!provider || provider.type === 'driver') {
+        router.replace('/seller/join');
+        return;
+      }
+      setShop(provider);
+      const [orderRows, itemRows, doneRows, planRow] = await Promise.all([
+        getProviderOrders(provider.id),
+        getProviderListings(provider.id),
+        getEarnings(provider.id),
+        getMyPlan(provider.id).catch(() => null),
+      ]);
+      setOrders(orderRows || []);
+      setItems(itemRows || []);
+      setEarnings(doneRows || []);
+      setPlan(planRow?.plans || null);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [user?.id, router]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (loading) {
+    return (
+      <View style={styles.root}>
+        <Loading />
+      </View>
+    );
+  }
+
+  const live = orders.filter((row) => ['placed', 'accepted', 'preparing'].includes(row.status));
+  const today = earnings.filter((row) => new Date(row.created_at).toDateString() === new Date().toDateString());
+  const todayTotal = today.reduce((sum, row) => sum + Number(row.total || 0), 0);
+
+  const toggleOpen = async () => {
+    setBusy(true);
+    try {
+      await updateMyProvider(shop.id, { is_open: !shop.is_open });
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const advance = async (order) => {
+    const next = NEXT[order.status];
+    if (!next) return;
+    setBusy(true);
+    try {
+      await setOrderStatus(order.id, next.status);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addItem = async () => {
+    const price = Number(newItem.price);
+    if (!newItem.title.trim() || !Number.isFinite(price) || price <= 0) return;
+    setBusy(true);
+    try {
+      await upsertListing({
+        provider_id: shop.id,
+        kind: shop.type === 'restaurant' ? 'meal' : 'product',
+        title: newItem.title.trim(),
+        price,
+        available: true,
+      });
+      setNewItem({ title: '', price: '' });
+      await load();
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleItem = async (item) => {
+    setBusy(true);
+    try {
+      await upsertListing({ id: item.id, available: !item.available });
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.root}>
+      <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+        <Pressable onPress={() => router.replace('/')} hitSlop={12}>
+          <Icon name="chevron-forward" size={22} color={COLORS.ink} />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <Txt size={19} weight="bold">
+            {shop?.name || 'متجري'}
+          </Txt>
+          <Txt size={12} color={shop?.status === 'approved' ? COLORS.ok : COLORS.warn}>
+            {shop?.status === 'approved' ? 'متجر موثّق' : 'مستني موافقة الإدارة'}
+          </Txt>
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl, gap: SPACE.md }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+            tintColor={COLORS.accent}
+          />
+        }
+      >
+        <View style={styles.statsRow}>
+          <View style={styles.stat}>
+            <Txt size={20} weight="bold" color={COLORS.orange}>
+              {live.length}
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              طلبات شغالة
+            </Txt>
+          </View>
+          <View style={styles.stat}>
+            <Txt size={20} weight="bold" color={COLORS.ok}>
+              {today.length}
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              اتسلّم النهاردة
+            </Txt>
+          </View>
+          <View style={styles.stat}>
+            <Txt size={20} weight="bold">
+              {todayTotal} ج
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              كاش النهاردة
+            </Txt>
+          </View>
+        </View>
+
+        <Pressable onPress={toggleOpen} disabled={busy} style={styles.openRow}>
+          <View style={[styles.dot, { backgroundColor: shop?.is_open ? COLORS.ok : COLORS.faint }]} />
+          <Txt size={13} weight="semi" style={{ flex: 1 }}>
+            {shop?.is_open ? 'المحل فاتح وبيستقبل طلبات' : 'المحل مقفول'}
+          </Txt>
+          <Txt size={12} weight="semi" color={COLORS.orange}>
+            {shop?.is_open ? 'اقفله' : 'افتحه'}
+          </Txt>
+        </Pressable>
+
+        {plan ? (
+          <View style={styles.planCard}>
+            <Icon name="card-outline" size={16} color={COLORS.orange} />
+            <View style={{ flex: 1 }}>
+              <Txt size={13} weight="semi">
+                {plan.name}
+              </Txt>
+              <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+                {plan.period === 'month'
+                  ? `${Number(plan.price)} ج كل شهر`
+                  : `${Number(plan.commission_pct)}% على كل طلب مكتمل`}
+              </Txt>
+            </View>
+            <Txt size={11} color={COLORS.faint}>
+              {PLAN_LABEL[plan.code] ? '' : ''}
+            </Txt>
+          </View>
+        ) : null}
+
+        <View style={styles.sectionHead}>
+          <Txt size={16} weight="bold">
+            طلبات جديدة
+          </Txt>
+          <Txt size={11} color={COLORS.muted}>
+            {live.length} طلب
+          </Txt>
+        </View>
+
+        {live.length === 0 ? <Empty title="مفيش طلبات جديدة" hint="أول ما يوصل طلب هتلاقيه هنا" /> : null}
+
+        {live.map((order) => (
+          <View key={order.id} style={styles.orderCard}>
+            <View style={styles.orderTop}>
+              <Txt size={13} weight="semi">
+                {(order.order_items || []).map((item) => `${item.qty}× ${item.title}`).join(' · ') || 'طلب'}
+              </Txt>
+              <Txt size={13} weight="bold" color={COLORS.orange}>
+                {Number(order.total)} ج
+              </Txt>
+            </View>
+            <Txt size={11} color={COLORS.muted} style={{ marginTop: 4 }}>
+              {order.areas?.name || 'فوه'} · {order.address_note || 'من غير ملاحظة'}
+            </Txt>
+            <View style={styles.orderFoot}>
+              <View style={styles.statusPill}>
+                <Txt size={11} weight="semi" color={COLORS.warn}>
+                  {ORDER_STATUS_LABEL[order.status]}
+                </Txt>
+              </View>
+              {NEXT[order.status] ? (
+                <Pressable onPress={() => advance(order)} disabled={busy} style={styles.actionBtn}>
+                  <Txt size={12} weight="bold" color={COLORS.bg}>
+                    {NEXT[order.status].label}
+                  </Txt>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        ))}
+
+        <View style={styles.sectionHead}>
+          <Txt size={16} weight="bold">
+            اللي عندي
+          </Txt>
+          <Txt size={11} color={COLORS.muted}>
+            {items.length} صنف
+          </Txt>
+        </View>
+
+        <View style={styles.addRow}>
+          <TextInput
+            value={newItem.title}
+            onChangeText={(title) => setNewItem((row) => ({ ...row, title }))}
+            placeholder="اسم الصنف"
+            placeholderTextColor={COLORS.faint}
+            style={[styles.input, { flex: 1 }]}
+            textAlign="right"
+          />
+          <TextInput
+            value={newItem.price}
+            onChangeText={(price) => setNewItem((row) => ({ ...row, price }))}
+            placeholder="السعر"
+            keyboardType="numeric"
+            placeholderTextColor={COLORS.faint}
+            style={[styles.input, { width: 78 }]}
+            textAlign="right"
+          />
+          <Pressable onPress={addItem} disabled={busy} style={styles.addBtn}>
+            <Icon name="add" size={18} color={COLORS.bg} />
+          </Pressable>
+        </View>
+
+        {items.map((item) => (
+          <View key={item.id} style={styles.itemRow}>
+            <Txt size={13} weight="semi" style={{ flex: 1 }} numberOfLines={1}>
+              {item.title}
+            </Txt>
+            <Txt size={12} color={COLORS.orange}>
+              {Number(item.price)} ج
+            </Txt>
+            <Pressable onPress={() => toggleItem(item)} style={styles.toggle}>
+              <Txt size={11} weight="semi" color={item.available ? COLORS.ok : COLORS.faint}>
+                {item.available ? 'متاح' : 'مخفي'}
+              </Txt>
+            </Pressable>
+          </View>
+        ))}
+
+        {error ? (
+          <Txt size={12} color={COLORS.danger} align="center">
+            {error}
+          </Txt>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.md,
+  },
+  statsRow: { flexDirection: 'row', gap: SPACE.sm },
+  stat: {
+    flex: 1,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    padding: SPACE.md,
+    alignItems: 'center',
+  },
+  openRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    padding: SPACE.lg,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  planCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    backgroundColor: COLORS.raised,
+    borderRadius: RADIUS.md,
+    padding: SPACE.md,
+  },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACE.sm,
+  },
+  orderCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    padding: SPACE.lg,
+  },
+  orderTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm },
+  orderFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACE.md },
+  statusPill: { backgroundColor: COLORS.warnSoft, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.md, paddingVertical: 4 },
+  actionBtn: { backgroundColor: COLORS.orange, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: 8 },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  input: {
+    height: 44,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    color: COLORS.ink,
+    fontFamily: 'Almarai-Regular',
+    fontSize: 13,
+    paddingHorizontal: SPACE.md,
+  },
+  addBtn: { width: 44, height: 44, borderRadius: RADIUS.sm, backgroundColor: COLORS.orange, alignItems: 'center', justifyContent: 'center' },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.md,
+  },
+  toggle: { paddingHorizontal: SPACE.sm, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.bg },
+});

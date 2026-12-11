@@ -1,0 +1,325 @@
+// One order, watched live: where the courier is, what state the order is in,
+// and what was ordered. The map only draws points the database actually has —
+// the shop's area and the courier's last reported position — and says so in
+// words when there is nothing to draw yet.
+
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import Icon from '../../components/Icon';
+import LiveMap from '../../components/LiveMap';
+import { Loading, Txt } from '../../components/ui';
+import { cancelOrder, getCourierPublic, getDriverLocation, getOrderFull } from '../../lib/api';
+import { COLORS, ORDER_STATUS_LABEL, ORDER_STEPS, RADIUS, SPACE } from '../../lib/constants';
+import { formatDateTime } from '../../lib/format';
+
+const LINE = {
+  placed: 'طلبك وصل للمحل، ومستني يقبله',
+  accepted: 'المحل قبل الطلب وبيبدأ يجهزه',
+  preparing: 'بيتجهز دلوقتي',
+  on_the_way: 'الطلب في الطريق إليك',
+  delivered: 'الطلب وصل. بالهنا والشفا',
+  cancelled: 'الطلب اتلغى',
+};
+
+export default function OrderScreen() {
+  const { id } = useLocalSearchParams();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  const [order, setOrder] = useState(null);
+  const [courier, setCourier] = useState(null);
+  const [courierPoint, setCourierPoint] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const row = await getOrderFull(id);
+      setOrder(row || null);
+      if (row?.courier_id) {
+        const [person, location] = await Promise.all([
+          getCourierPublic(row.courier_id),
+          getDriverLocation(row.courier_id).catch(() => null),
+        ]);
+        setCourier(person || null);
+        if (location?.lat && location?.lng) setCourierPoint({ lat: location.lat, lng: location.lng });
+      }
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 7000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const shopPoint = useMemo(() => {
+    const area = order?.areas;
+    return area?.lat && area?.lng ? { lat: area.lat, lng: area.lng } : null;
+  }, [order?.areas]);
+
+  const markers = useMemo(() => {
+    const list = [];
+    if (shopPoint) list.push({ id: 'shop', lat: shopPoint.lat, lng: shopPoint.lng, type: 'pickup', label: order?.providers?.name });
+    if (courierPoint) list.push({ id: 'courier', lat: courierPoint.lat, lng: courierPoint.lng, type: 'driver', label: courier?.name || 'الطيار' });
+    return list;
+  }, [shopPoint, courierPoint, order?.providers?.name, courier?.name]);
+
+  if (loading) {
+    return (
+      <View style={styles.root}>
+        <Loading />
+      </View>
+    );
+  }
+
+  if (!order) {
+    return (
+      <View style={styles.root}>
+        <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
+          <Pressable onPress={() => router.replace('/orders')} hitSlop={12}>
+            <Icon name="chevron-forward" size={22} color={COLORS.ink} />
+          </Pressable>
+          <Txt size={19} weight="bold">
+            الطلب
+          </Txt>
+        </View>
+        <Txt size={13} color={COLORS.muted} align="center" style={{ marginTop: SPACE.xl }}>
+          {error || 'الطلب مش موجود'}
+        </Txt>
+      </View>
+    );
+  }
+
+  const stepIndex = ORDER_STEPS.findIndex((step) => step.status === order.status);
+  const active = ['placed', 'accepted', 'preparing', 'on_the_way'].includes(order.status);
+
+  return (
+    <View style={styles.root}>
+      <ScrollView contentContainerStyle={{ paddingBottom: SPACE.xxl }} showsVerticalScrollIndicator={false}>
+        <View style={{ height: 300, backgroundColor: COLORS.mapBg }}>
+          {markers.length ? (
+            <LiveMap
+              height={300}
+              markers={markers}
+              fit={markers}
+              center={courierPoint || shopPoint || { lat: 31.2049412, lng: 30.5487811 }}
+              zoom={15}
+              interactive={false}
+              style={styles.map}
+            />
+          ) : (
+            <View style={styles.mapEmpty}>
+              <Icon name="map-outline" size={26} color={COLORS.faint} />
+              <Txt size={12} color={COLORS.muted} align="center" style={{ marginTop: 8 }}>
+                الخريطة هتظهر لما الطيار ياخد الطلب ويبعت موقعه
+              </Txt>
+            </View>
+          )}
+
+          <Pressable onPress={() => router.replace('/orders')} style={[styles.back, { top: insets.top + SPACE.sm }]}>
+            <Icon name="chevron-forward" size={20} color={COLORS.ink} />
+          </Pressable>
+
+          <View style={styles.statePill}>
+            <View style={[styles.dotLive, { backgroundColor: active ? COLORS.ok : COLORS.faint }]} />
+            <Txt size={12} weight="semi">
+              {ORDER_STATUS_LABEL[order.status] || order.status}
+            </Txt>
+          </View>
+        </View>
+
+        <View style={{ padding: SPACE.lg, gap: SPACE.md }}>
+          <View>
+            <Txt size={19} weight="bold">
+              {LINE[order.status] || ''}
+            </Txt>
+            <Txt size={12} color={COLORS.muted} style={{ marginTop: 4 }}>
+              {order.providers?.name} · {formatDateTime(order.created_at)}
+            </Txt>
+          </View>
+
+          <View style={styles.card}>
+            {ORDER_STEPS.map((step, index) => {
+              const done = stepIndex >= index && order.status !== 'cancelled';
+              return (
+                <View key={step.status} style={styles.stepRow}>
+                  <View style={[styles.stepDot, done && styles.stepDotDone]}>
+                    {done ? <Icon name="checkmark" size={11} color={COLORS.bg} /> : null}
+                  </View>
+                  <Txt size={13} weight={done ? 'semi' : 'regular'} color={done ? COLORS.ink : COLORS.faint}>
+                    {step.label}
+                  </Txt>
+                  {index < ORDER_STEPS.length - 1 ? <View style={[styles.stepLine, done && styles.stepLineDone]} /> : null}
+                </View>
+              );
+            })}
+          </View>
+
+          {courier ? (
+            <View style={styles.card}>
+              <View style={styles.courierRow}>
+                <View style={styles.courierAvatar}>
+                  <Icon name="bicycle" size={18} color={COLORS.bg} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt size={14} weight="semi">
+                    {courier.name}
+                  </Txt>
+                  <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }}>
+                    طيار التوصيل
+                  </Txt>
+                </View>
+                {courier.phone ? (
+                  <Pressable
+                    onPress={() => Linking.openURL(`tel:${courier.phone}`).catch(() => {})}
+                    style={styles.callBtn}
+                  >
+                    <Icon name="call" size={16} color={COLORS.bg} />
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
+          <View style={styles.card}>
+            <Txt size={14} weight="semi">
+              الطلب
+            </Txt>
+            <View style={{ marginTop: SPACE.sm, gap: SPACE.sm }}>
+              {(order.order_items || []).map((item, index) => (
+                <View key={`${item.title}-${index}`} style={styles.itemRow}>
+                  <Txt size={13} color={COLORS.muted}>
+                    {item.qty} × {item.title}
+                  </Txt>
+                  <Txt size={13} weight="semi">
+                    {Number(item.price) * item.qty} ج
+                  </Txt>
+                </View>
+              ))}
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.itemRow}>
+              <Txt size={12} color={COLORS.muted}>
+                توصيل
+              </Txt>
+              <Txt size={12} weight="semi">
+                {Number(order.delivery_fee)} ج
+              </Txt>
+            </View>
+            <View style={[styles.itemRow, { marginTop: SPACE.sm }]}>
+              <Txt size={15} weight="bold">
+                الإجمالي كاش
+              </Txt>
+              <Txt size={16} weight="bold" color={COLORS.orange}>
+                {Number(order.total)} ج
+              </Txt>
+            </View>
+            {order.address_note ? (
+              <Txt size={12} color={COLORS.muted} style={{ marginTop: SPACE.md }}>
+                العنوان: {order.address_note}
+              </Txt>
+            ) : null}
+          </View>
+
+          {order.status === 'placed' ? (
+            <Pressable
+              onPress={async () => {
+                await cancelOrder(order.id);
+                load();
+              }}
+              style={styles.cancel}
+            >
+              <Txt size={13} weight="semi" color={COLORS.danger}>
+                إلغاء الطلب
+              </Txt>
+            </Pressable>
+          ) : null}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.md,
+  },
+  map: { width: '100%', height: '100%' },
+  mapEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACE.xxl },
+  back: {
+    position: 'absolute',
+    right: SPACE.lg,
+    width: 38,
+    height: 38,
+    borderRadius: 999,
+    backgroundColor: 'rgba(10,10,11,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statePill: {
+    position: 'absolute',
+    left: SPACE.lg,
+    bottom: SPACE.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(10,10,11,0.82)',
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 7,
+  },
+  dotLive: { width: 7, height: 7, borderRadius: 4 },
+  card: {
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    padding: SPACE.lg,
+  },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 34 },
+  stepDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepDotDone: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
+  stepLine: { position: 'absolute', right: 8, top: 26, width: 1.5, height: 16, backgroundColor: COLORS.line },
+  stepLineDone: { backgroundColor: COLORS.orange },
+  courierRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  courierAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  callBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    backgroundColor: COLORS.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  divider: { height: 1, backgroundColor: COLORS.line, marginVertical: SPACE.md },
+  cancel: { alignItems: 'center', paddingVertical: SPACE.md },
+});

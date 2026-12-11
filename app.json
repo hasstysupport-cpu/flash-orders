@@ -1,0 +1,73 @@
+{
+  "expo": {
+    "name": "Flash",
+    "slug": "flash-orders",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "flashorders",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/images/icon.png",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.flash.orders",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "بنحتاج موقعك علشان نعرف مكانك في التوصيل.",
+        "NSPhotoLibraryUsageDescription": "بنحتاج الصور علشان تضيف صورة للمنتج أو المحل."
+      }
+    },
+    "android": {
+      "package": "app.flash.orders",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 128
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#D92129",
+          "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "بنحتاج موقعك علشان نعرف مكانك في التوصيل."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "بنحتاج الصور علشان تضيف صورة للمنتج أو المحل."
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": ["ar", "en"],
+            "android": ["ar", "en"]
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

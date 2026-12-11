@@ -1,0 +1,544 @@
+// LiveMap — a real map inside a WebView.
+//
+// The basemap is OpenFreeMap's "positron" vector style (free, no key, no
+// account) rendered by MapLibre GL, with the labels forced to Arabic. That is
+// what gives clean white streets with real hierarchy and readable place names
+// at town zoom, instead of raw OSM raster tiles that read as brown noise.
+//
+// If the device cannot give the WebView WebGL, the map reports a failure and the
+// component swaps to a Leaflet raster map, so a demo never shows a black box.
+//
+// The page is loaded once. Markers and the route are pushed in with
+// postMessage, never by reloading the WebView (which would flash the map and
+// lose the zoom the user set).
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+
+import { COLORS, DEFAULT_ZOOM, FUWWAH, RADIUS } from '../lib/constants';
+import { Txt } from './ui';
+
+const MAPLIBRE_CSS = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
+const MAPLIBRE_JS = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+// Arabic has to be shaped, not just typed: without this plugin the labels come
+// out with disconnected, reversed letters.
+const RTL_TEXT_JS = 'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.js';
+const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
+
+const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+
+const PIN_CSS = [
+  // MapLibre positions a custom marker by its own translate, which only lands
+  // where it should when the element is taken out of the flow. A relative pin
+  // kept its flow spot and the cars ended up off the map entirely.
+  '.maplibregl-marker{position:absolute;top:0;left:0;will-change:transform}',
+  '.pin{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#FDBD03;border:2.5px solid #fff;box-shadow:0 1px 5px rgba(10,10,11,.4)}',
+  '.pin .hd{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;transition:transform .4s linear}',
+  '.pin .hd i{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-bottom:5px solid #fff;margin-top:-4px}',
+  '.pickup{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:8px;background:#fff;border:3.5px solid #16161A;box-shadow:0 1px 5px rgba(10,10,11,.35)}',
+  '.drop{position:absolute;top:0;left:0;width:28px;height:28px}',
+  '.drop .head{position:absolute;left:1px;top:1px;width:26px;height:26px;border-radius:13px 13px 13px 4px;transform:rotate(45deg);background:#D92129;border:2px solid #fff;box-shadow:0 2px 7px rgba(10,10,11,.4)}',
+  '.drop .dot{position:absolute;left:10px;top:10px;width:8px;height:8px;border-radius:4px;background:#fff}',
+  // Attribution stays legal but becomes a whisper at the very bottom edge
+  // instead of a grey bar across the map.
+  '.maplibregl-ctrl-attrib{background:transparent!important;font-size:8px!important;color:rgba(20,20,24,.42)!important;',
+  'padding:0 5px!important;margin:0!important;line-height:1.5!important}',
+  '.maplibregl-ctrl-attrib a{color:rgba(20,20,24,.48)!important;text-decoration:none}',
+  '.maplibregl-ctrl-bottom-right{bottom:1px;right:1px}',
+  '.maplibregl-ctrl-attrib-button{display:none!important}',
+  '.leaflet-control-attribution{font-size:8px!important;background:transparent!important;',
+  'color:rgba(20,20,24,.42)!important;box-shadow:none!important}',
+  '.leaflet-control-attribution a{color:rgba(20,20,24,.48)!important}',
+].join('');
+
+function buildMaplibreHtml({ lat, lng, zoom, interactive }) {
+  const flags = {
+    drag: interactive ? 'true' : 'false',
+    zoomCtl: interactive ? 'true' : 'false',
+    touch: interactive ? 'true' : 'false',
+    dbl: interactive ? 'true' : 'false',
+  };
+
+  return [
+    '<!DOCTYPE html>',
+    '<html lang="ar" dir="rtl"><head>',
+    '<meta charset="utf-8" />',
+    '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />',
+    '<link rel="stylesheet" href="' + MAPLIBRE_CSS + '" />',
+    '<script src="' + MAPLIBRE_JS + '"></script>',
+    '<style>',
+    'html,body{height:100%;margin:0;background:#F6F6F4;overflow:hidden}',
+    '#map{position:absolute;inset:0}',
+    PIN_CSS,
+    '</style>',
+    '</head><body>',
+    '<div id="map"></div>',
+    '<script>',
+    'function post(msg){ if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }',
+    'var failed = false;',
+    'function fail(reason){ if (failed) return; failed = true; post({type:"failed", reason: String(reason || "unknown")}); }',
+    'window.addEventListener("error", function(e){ fail(e && e.message); });',
+    'try {',
+    '  var probe = document.createElement("canvas");',
+    '  var gl = probe.getContext("webgl") || probe.getContext("experimental-webgl");',
+    '  if (!gl) fail("no webgl");',
+    '} catch (e) { fail("webgl probe threw"); }',
+    'if (!failed && window.maplibregl) {',
+    '  maplibregl.setRTLTextPlugin("' + RTL_TEXT_JS + '", true);',
+    '  var map = new maplibregl.Map({',
+    '    container: "map",',
+    '    style: "' + BASEMAP + '",',
+    '    center: [' + lng + ', ' + lat + '],',
+    '    zoom: ' + zoom + ',',
+    '    minZoom: 11, maxZoom: 18,',
+    '    attributionControl: false,',
+    // Tiles that fade in can stall at a near zero opacity on an Android
+    // WebView, which leaves a map that is drawn but looks blank.
+    '    fadeDuration: 0,',
+    '    dragRotate: false, pitchWithRotate: false,',
+    '    dragPan: ' + flags.drag + ', scrollZoom: false, doubleClickZoom: ' + flags.dbl + ', touchZoomRotate: ' + flags.touch + ',',
+    '  });',
+    // No customAttribution here: the style already carries its own, and adding
+    // ours on top printed the same line twice at the bottom of the map.
+    '  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");',
+    '  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");',
+    '  var zoomCtl = document.querySelector(".maplibregl-ctrl-zoom-in");',
+    '  if (zoomCtl && ' + flags.zoomCtl + ' === false) { var zc = document.querySelector(".maplibregl-ctrl-bottom-left"); if (zc) zc.style.display = "none"; }',
+    // Street network a shade stronger than stock positron, so roads have hierarchy.
+    '  var ROAD_TWEAKS = {',
+    '    highway_major_casing: "#C2C4CA", highway_motorway_casing: "#C2C4CA",',
+    '    highway_motorway_bridge_casing: "#C2C4CA", tunnel_motorway_casing: "#C2C4CA",',
+    '    highway_minor: "#DCDDE1", highway_motorway_inner: "#F2F3F6", highway_path: "#E6E6E9"',
+    '  };',
+    '  var pins = {};',
+    '  var routeReady = false;',
+    '  var pendingRoute = null;',
+    '  function ensureRouteLayers(){',
+    '    if (routeReady) return;',
+    '    map.addSource("route", {type: "geojson", data: {type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: []}}});',
+    '    map.addLayer({id: "route-case", type: "line", source: "route",',
+    '      layout: {"line-cap": "round", "line-join": "round"},',
+    '      paint: {"line-color": "#7E1015", "line-width": 9, "line-opacity": 0.9}});',
+    '    map.addLayer({id: "route-line", type: "line", source: "route",',
+    '      layout: {"line-cap": "round", "line-join": "round"},',
+    '      paint: {"line-color": "#D92129", "line-width": 5}});',
+    '    routeReady = true;',
+    '    if (pendingRoute) { var p = pendingRoute; pendingRoute = null; setRoute(p.points, p.ends); }',
+    '  }',
+    '  function setRoute(points, ends){',
+    '    var coords = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
+    '      .map(function(p){ return [p.lng, p.lat]; });',
+    '    if (!routeReady) { pendingRoute = {points: points, ends: ends}; return; }',
+    '    map.getSource("route").setData({type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: coords.length > 1 ? coords : []}});',
+    '    lastRoute = coords.length > 1 ? coords : null;',
+    '    if (lastFit) applyFit();',
+    '    if (ends && coords.length > 1) {',
+    '      putPin("__start", "pickup", coords[0]);',
+    '      putPin("__end", "drop", coords[coords.length - 1]);',
+    '    } else {',
+    '      removePin("__start"); removePin("__end");',
+    '    }',
+    '  }',
+    '  function pinEl(type, heading){',
+    '    var d = document.createElement("div");',
+    '    if (type === "drop") { d.className = "drop"; d.innerHTML = \'<div class="head"></div><div class="dot"></div>\'; return d; }',
+    '    if (type === "pickup") { d.className = "pickup"; return d; }',
+    '    d.className = "pin";',
+    '    if (type === "driver" && heading !== undefined && heading !== null) {',
+    '      d.innerHTML = \'<div class="hd" style="transform:rotate(\' + (Number(heading) || 0) + \'deg)"><i></i></div>\';',
+    '    }',
+    '    return d;',
+    '  }',
+    '  function putPin(id, type, lngLat, heading){',
+    '    var existing = pins[id];',
+    '    if (existing) {',
+    '      if (existing._type !== type) { existing.remove(); delete pins[id]; }',
+    '      else { animateTo(existing, lngLat); return; }',
+    '    }',
+    '    var marker = new maplibregl.Marker({element: pinEl(type, heading), anchor: "center"}).setLngLat(lngLat).addTo(map);',
+    '    marker._type = type; marker._heading = heading;',
+    '    marker.getElement().addEventListener("click", function(){',
+    '      post({type: "markerTap", id: id, label: marker._label, kind: type});',
+    '    });',
+    '    pins[id] = marker;',
+    '  }',
+    '  function removePin(id){ if (pins[id]) { pins[id].remove(); delete pins[id]; } }',
+    '  function animateTo(marker, target){',
+    '    if (marker._frame) cancelAnimationFrame(marker._frame);',
+    '    var from = marker.getLngLat();',
+    '    var start = null;',
+    '    function step(ts){',
+    '      if (start === null) start = ts;',
+    '      var t = Math.min(1, (ts - start) / 900);',
+    '      marker.setLngLat([from.lng + (target[0] - from.lng) * t, from.lat + (target[1] - from.lat) * t]);',
+    '      if (t < 1) marker._frame = requestAnimationFrame(step);',
+    '    }',
+    '    marker._frame = requestAnimationFrame(step);',
+    '  }',
+    '  function setMarkers(list){',
+    '    var seen = {};',
+    '    (list || []).forEach(function(m){',
+    '      if (!m || typeof m.lat !== "number" || typeof m.lng !== "number") return;',
+    '      seen[m.id] = true;',
+    '      var existing = pins[m.id];',
+    '      if (existing && (existing._heading !== m.heading)) {',
+    '        existing.remove(); delete pins[m.id];',
+    '      }',
+    '      putPin(m.id, m.type || "driver", [m.lng, m.lat], m.heading);',
+    '      if (pins[m.id]) pins[m.id]._label = m.label;',
+    '    });',
+    '    Object.keys(pins).forEach(function(id){',
+    '      if (!seen[id] && id.indexOf("__") !== 0) removePin(id);',
+    '    });',
+    '  }',
+    '  var lastFit = null; var lastRoute = null;',
+    // The pins alone are not enough: a road route can swing far outside the box
+    // around its two ends, so the camera has to hold the whole line.
+    '  function applyFit(){',
+    '    if (!lastFit) return;',
+    '    var pts = lastFit.map(function(p){ return [p.lng, p.lat]; });',
+    '    if (lastRoute && lastRoute.length > 1) pts = pts.concat(lastRoute);',
+    '    if (pts.length === 0) return;',
+    '    if (pts.length === 1) { map.jumpTo({center: pts[0], zoom: 15}); return; }',
+    '    var b = new maplibregl.LngLatBounds();',
+    '    pts.forEach(function(c){ b.extend(c); });',
+    '    map.fitBounds(b, {padding: {top: 48, bottom: 48, left: 34, right: 34}, maxZoom: 15.2, duration: 0, animate: false});',
+    '  }',
+    '  function fitTo(points){',
+    '    var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',
+    '    if (list.length === 0) return;',
+    '    lastFit = list;',
+    '    applyFit();',
+    '  }',
+    '  var lastW = 0; var lastH = 0; var refitting = false;',
+    '  function keepFitted(){',
+    '    if (refitting) return;',
+    '    var el = document.getElementById("map");',
+    '    var w = el ? el.clientWidth : 0; var h = el ? el.clientHeight : 0;',
+    '    if (w === lastW && h === lastH) return;',
+    '    lastW = w; lastH = h;',
+    '    refitting = true;',
+    '    map.resize();',
+    '    applyFit();',
+    '    refitting = false;',
+    '  }',
+    '  if (window.ResizeObserver) { new ResizeObserver(keepFitted).observe(document.getElementById("map")); }',
+    '  window.addEventListener("resize", keepFitted);',
+    '  map.on("load", function(){',
+    '    var style = map.getStyle();',
+    '    (style.layers || []).forEach(function(layer){',
+    '      if (layer.type === "symbol") {',
+    '        var tf = layer.layout && layer.layout["text-field"];',
+    '        if (!tf) return;',
+    '        map.setLayoutProperty(layer.id, "text-field", ["coalesce", ["get", "name:ar"], ["get", "name:nonlatin"], ["get", "name:latin"]]);',
+    '        return;',
+    '      }',
+    '      if (layer.type === "line" && ROAD_TWEAKS[layer.id]) map.setPaintProperty(layer.id, "line-color", ROAD_TWEAKS[layer.id]);',
+    '    });',
+    '    ensureRouteLayers();',
+    '    map.resize();',
+    '    post({type: "ready"});',
+    '  });',
+    '  map.on("error", function(e){ if (e && e.error && String(e.error).indexOf("WebGL") >= 0) fail(e.error); });',
+    // If nothing at all has painted after 12s, the WebView is not going to show
+    // this map; the raster fallback is better than a spinner over a blank card.
+    '  var rendered = false;',
+    '  var frames = 0;',
+    '  (function tick(){ frames++; requestAnimationFrame(tick); })();',
+    '  map.on("render", function(){ rendered = true; });',
+    '  setTimeout(function(){ if (!rendered) fail("nothing rendered"); }, 12000);',
+    // A map that paints its pins but never finishes loading the basemap is
+    // worse than a raster map: the person sees an empty white card. If the
+    // style has not gone idle with its tiles in 10s, hand over to the fallback.
+    '  var idled = false;',
+    '  map.on("idle", function(){ idled = true; });',
+    // A WebView can hand the page a zero height for its first layout pass, which
+    // leaves MapLibre with a canvas that never draws a tile even though its
+    // markers and controls are in the DOM. Nudge the size a few times early on
+    // and report what the map actually has, so a blank card is diagnosable.
+    '  [600, 1600, 3200, 6000, 10000].forEach(function(ms){',
+    '    setTimeout(function(){',
+    '      try {',
+    '        var el = document.getElementById("map");',
+    '        map.resize();',
+    '        if (ms === 6000 || ms === 10000) {',
+    '          var cv = map.getCanvas();',
+    '          var gl = map.painter && map.painter.context ? map.painter.context.gl : null;',
+    '          post({type: "diag", w: el ? el.clientWidth : -1, h: el ? el.clientHeight : -1,',
+    '            zoom: Math.round(map.getZoom() * 100) / 100, loaded: map.loaded(), idled: idled,',
+    '            styleLoaded: map.isStyleLoaded(), center: map.getCenter().toArray(),',
+    '            routePts: lastRoute ? lastRoute.length : -1, line: !!map.getLayer("route-line"),',
+    '            canvas: [cv ? cv.width : -1, cv ? cv.height : -1],',
+    '            cssBox: [cv ? cv.clientWidth : -1, cv ? cv.clientHeight : -1],',
+    '            lost: gl && gl.isContextLost ? gl.isContextLost() : "nogl",',
+    '            frames: frames, rendered: rendered,',
+    '            cvOpacity: cv ? getComputedStyle(cv).opacity : "na",',
+    '            cvVis: cv ? getComputedStyle(cv).visibility : "na",',
+    '            topAt: (function(){ var e = document.elementFromPoint(Math.round(cv.clientWidth/2), Math.round(cv.clientHeight/2)); return e ? (e.className || e.tagName) : "none"; })()});',
+    // A canvas that has a size but never drew can usually be kicked by asking
+    // for a frame again; it costs nothing when the map is already painting.
+    '          if (cv && cv.width > 0) { map.triggerRepaint(); setTimeout(function(){ map.triggerRepaint(); }, 400); }',
+    '        }',
+    '      } catch (e) {}',
+    '    }, ms);',
+    '  });',
+    '  setTimeout(function(){ if (!idled) fail("basemap never loaded"); }, 14000);',
+    '  map.on("click", function(e){ post({type: "tap", lat: e.lngLat.lat, lng: e.lngLat.lng}); });',
+    '} else if (!failed) { fail("maplibre missing"); }',
+    'function onMessage(event){',
+    '  var payload = event && event.data;',
+    '  if (typeof payload !== "string" || failed) return;',
+    '  var msg; try { msg = JSON.parse(payload); } catch (e) { return; }',
+    '  if (!msg || !msg.type) return;',
+    '  if (msg.type === "markers") setMarkers(msg.markers);',
+    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false);',
+    '  if (msg.type === "fit") fitTo(msg.points);',
+    '  if (msg.type === "center" && msg.center) map.easeTo({center: [msg.center.lng, msg.center.lat], zoom: msg.zoom || map.getZoom(), duration: 400});',
+    // Give the WebGL context back before the WebView goes away, so the next
+    // screen that opens a map is not left without one.
+    '  if (msg.type === "dispose") { try { map.remove(); } catch (e) {} }',
+    '}',
+    'window.addEventListener("message", onMessage);',
+    'document.addEventListener("message", onMessage);',
+    '</script></body></html>',
+  ].join('\n');
+}
+
+// The fallback: the old Leaflet raster map, only used when WebGL is unavailable.
+function buildLeafletHtml({ lat, lng, zoom, interactive }) {
+  return [
+    '<!DOCTYPE html>',
+    '<html lang="ar" dir="rtl"><head>',
+    '<meta charset="utf-8" />',
+    '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />',
+    '<link rel="stylesheet" href="' + LEAFLET_CSS + '" />',
+    '<style>html,body{height:100%;margin:0;background:#F6F6F4}#map{position:absolute;inset:0}',
+    '.leaflet-control-attribution{font-size:8px!important;background:transparent!important;color:rgba(20,20,24,.42)!important}',
+    '.leaflet-control-attribution a{color:rgba(20,20,24,.48)!important}',
+    '.leaflet-tile-pane{filter:grayscale(.35) brightness(1.06) contrast(1.02)}',
+    PIN_CSS,
+    '</style></head><body><div id="map"></div>',
+    '<script src="' + LEAFLET_JS + '"></script>',
+    '<script>',
+    'function post(msg){ if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }',
+    'var map = L.map("map", {minZoom: 11, maxZoom: 18, zoomControl: false,',
+    '  dragging: ' + (interactive ? 'true' : 'false') + ', scrollWheelZoom: false,',
+    '  doubleClickZoom: ' + (interactive ? 'true' : 'false') + ', touchZoom: ' + (interactive ? 'true' : 'false') + '})',
+    '  .setView([' + lat + ',' + lng + '], ' + zoom + ');',
+    // A light grey raster basemap that needs no key and no account. CARTO's
+    // light tiles now come back stamped "API KEY REQUIRED" in a WebView, and
+    // plain OpenStreetMap tiles come back blank, so this is Esri's light grey.
+    'L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",',
+    '  {maxZoom: 16, attribution: \'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors\'}).addTo(map);',
+    'var pins = {}; var routeCase = null, routeLine = null;',
+    'function pinIcon(type, heading){',
+    '  if (type === "drop") return L.divIcon({className:"", iconSize:[28,28], iconAnchor:[14,14],',
+    '    html:\'<div class="drop"><div class="head"></div><div class="dot"></div></div>\'});',
+    '  if (type === "pickup") return L.divIcon({className:"", iconSize:[15,15], iconAnchor:[7.5,7.5], html:\'<div class="pickup"></div>\'});',
+    '  var inner = (type === "driver" && heading !== undefined && heading !== null)',
+    '    ? \'<div class="hd" style="transform:rotate(\' + (Number(heading) || 0) + \'deg)"><i></i></div>\' : "";',
+    '  return L.divIcon({className:"", iconSize:[15,15], iconAnchor:[7.5,7.5], html:\'<div class="pin">\' + inner + \'</div>\'});',
+    '}',
+    'function setMarkers(list){',
+    '  var seen = {};',
+    '  (list || []).forEach(function(m){',
+    '    if (!m || typeof m.lat !== "number" || typeof m.lng !== "number") return;',
+    '    seen[m.id] = true;',
+    '    var existing = pins[m.id];',
+    '    if (existing) { existing.setLatLng([m.lat, m.lng]); return; }',
+    '    var marker = L.marker([m.lat, m.lng], {icon: pinIcon(m.type || "driver", m.heading)}).addTo(map);',
+    '    marker.on("click", function(){ post({type:"markerTap", id: m.id, label: m.label, kind: m.type}); });',
+    '    pins[m.id] = marker;',
+    '  });',
+    '  Object.keys(pins).forEach(function(id){ if (!seen[id]) { map.removeLayer(pins[id]); delete pins[id]; } });',
+    '}',
+    'function setRoute(points, ends){',
+    '  var latlngs = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; })',
+    '    .map(function(p){ return [p.lat, p.lng]; });',
+    '  if (latlngs.length < 2) {',
+    '    if (routeCase) { map.removeLayer(routeCase); routeCase = null; }',
+    '    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }',
+    '    return;',
+    '  }',
+    '  if (!routeCase) routeCase = L.polyline(latlngs, {color:"#7E1015", weight:9, opacity:.9, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
+    '  else routeCase.setLatLngs(latlngs);',
+    '  if (!routeLine) routeLine = L.polyline(latlngs, {color:"#D92129", weight:5, lineCap:"round", lineJoin:"round", interactive:false}).addTo(map);',
+    '  else routeLine.setLatLngs(latlngs);',
+    '  routeCase.bringToBack();',
+    '}',
+    'function fitTo(points){',
+    '  var list = (points || []).filter(function(p){ return p && typeof p.lat === "number" && typeof p.lng === "number"; });',
+    '  if (!list.length) return;',
+    '  if (list.length === 1) { map.setView([list[0].lat, list[0].lng], 15); return; }',
+    '  map.fitBounds(L.latLngBounds(list.map(function(p){ return [p.lat, p.lng]; })), {padding: [40, 40], maxZoom: 15});',
+    '}',
+    'function onMessage(event){',
+    '  var payload = event && event.data; if (typeof payload !== "string") return;',
+    '  var msg; try { msg = JSON.parse(payload); } catch (e) { return; }',
+    '  if (!msg || !msg.type) return;',
+    '  if (msg.type === "markers") setMarkers(msg.markers);',
+    '  if (msg.type === "route") setRoute(msg.route, msg.ends !== false);',
+    '  if (msg.type === "fit") fitTo(msg.points);',
+    '  if (msg.type === "center" && msg.center) map.setView([msg.center.lat, msg.center.lng], msg.zoom || map.getZoom());',
+    '}',
+    'window.addEventListener("message", onMessage);',
+    'document.addEventListener("message", onMessage);',
+    'map.whenReady(function(){ map.invalidateSize(); post({type:"ready"}); });',
+    'setTimeout(function(){ map.invalidateSize(); }, 300);',
+    '</script></body></html>',
+  ].join('\n');
+}
+
+export default function LiveMap({
+  center = FUWWAH,
+  zoom = DEFAULT_ZOOM,
+  markers = [],
+  route = [],
+  // Whether the route draws its own start dot and destination pin. The ride
+  // screens already have labelled pickup/drop markers, so they turn this off.
+  routeEnds = true,
+  fit = [],
+  onTap,
+  onMarkerTap,
+  height = 240,
+  interactive = true,
+  // Some screens only need a map they can rely on: a raster map is plain images,
+  // so it draws on a phone whose WebView will not show a WebGL canvas.
+  raster = false,
+  style,
+}) {
+  const webRef = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [engine, setEngine] = useState(raster ? 'leaflet' : 'maplibre');
+  // A WebView occasionally comes up without a working WebGL context, which
+  // leaves a map that never paints a tile. One fresh mount fixes it, and a map
+  // that never loads should not leave the person on a spinner forever.
+  const [attempt, setAttempt] = useState(0);
+  const retried = useRef(false);
+  const retry = () => {
+    if (retried.current) return;
+    retried.current = true;
+    setReady(false);
+    setAttempt((value) => value + 1);
+  };
+
+  const html = useMemo(
+    () =>
+      engine === 'maplibre'
+        ? buildMaplibreHtml({ lat: center.lat, lng: center.lng, zoom, interactive })
+        : buildLeafletHtml({ lat: center.lat, lng: center.lng, zoom, interactive }),
+    [engine, center.lat, center.lng, zoom, interactive],
+  );
+
+  const send = (message) => {
+    webRef.current?.postMessage(JSON.stringify(message));
+  };
+
+  useEffect(() => {
+    if (ready) return undefined;
+    const timer = setTimeout(() => {
+      if (!ready) retry();
+    }, 9000);
+    return () => clearTimeout(timer);
+  }, [ready, attempt]);
+
+  useEffect(
+    () => () => {
+      try {
+        webRef.current?.postMessage(JSON.stringify({ type: 'dispose' }));
+      } catch {}
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!ready) return;
+    send({ type: 'markers', markers });
+  }, [ready, JSON.stringify(markers)]);
+
+  useEffect(() => {
+    if (!ready) return;
+    send({ type: 'route', route, ends: routeEnds });
+  }, [ready, JSON.stringify(route), routeEnds]);
+
+  // Keep every driver in frame instead of leaving them outside a fixed zoom.
+  // The fit is keyed on which markers exist, not on where they are, so drivers
+  // moving around never yank the view while the customer is looking at it.
+  const fitKey = useMemo(
+    () => (fit || []).map((marker) => marker.id).sort().join(','),
+    [JSON.stringify((fit || []).map((marker) => marker.id))],
+  );
+
+  useEffect(() => {
+    if (!ready || !fitKey) return;
+    send({ type: 'fit', points: fit });
+  }, [ready, fitKey]);
+
+  return (
+    <View style={[styles.wrap, { height }, style]}>
+      <WebView
+        key={`${engine}:${attempt}`}
+        ref={webRef}
+        originWhitelist={['*']}
+        source={{ html }}
+        style={styles.web}
+        javaScriptEnabled
+        domStorageEnabled
+        scrollEnabled={false}
+        overScrollMode="never"
+        androidLayerType="hardware"
+        onMessage={(event) => {
+          let payload = null;
+          try {
+            payload = JSON.parse(event.nativeEvent.data);
+          } catch {
+            return;
+          }
+          if (payload.type === 'ready') setReady(true);
+          // No WebGL in this WebView: fall back to the raster map rather than
+          // show a black rectangle to the person holding the phone.
+          if (payload.type === 'failed' && engine === 'maplibre') {
+            setReady(false);
+            setEngine('leaflet');
+          }
+          if (payload.type === 'diag') {
+            console.log('[map diag]', JSON.stringify(payload));
+            if (!payload.styleLoaded && !payload.loaded) retry();
+          }
+          if (payload.type === 'failed') console.log('[map failed]', payload.reason);
+          if (payload.type === 'tap' && onTap) onTap({ lat: payload.lat, lng: payload.lng });
+          if (payload.type === 'markerTap' && onMarkerTap) {
+            onMarkerTap({ id: payload.id, label: payload.label, kind: payload.kind });
+          }
+        }}
+      />
+      {!ready ? (
+        <View style={styles.overlay} pointerEvents="none">
+          <ActivityIndicator color={COLORS.accent} />
+          <Txt size={12} color={COLORS.muted} style={{ marginTop: 6 }}>
+            بنحمّل الخريطة
+          </Txt>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    backgroundColor: '#F6F6F4',
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
+  web: { flex: 1, backgroundColor: '#F6F6F4' },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F6F6F4',
+  },
+});

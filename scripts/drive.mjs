@@ -1,0 +1,346 @@
+// Drive the installed Flash orders app on a running Android emulator, walk the
+// real ordering flow, and capture a screenshot of every screen.
+//
+// The rules that make this reliable, learned the hard way on the rides app:
+//   - tap the CLICKABLE container around a label, not the label text itself
+//     (a React Native <Text> inside a <Pressable> swallows the tap);
+//   - check the process after every action and dump logcat the moment it dies,
+//     so a crash is evidence in the artifact instead of a guess;
+//   - poll for the text the next step needs instead of trusting a fixed sleep.
+
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const OUT = 'screens';
+const PKG = 'app.flash.orders';
+const SCHEME = 'flashorders';
+const PHONE = '01000000001';
+const PASSWORD = 'Demo@1234';
+const COURIER_PHONE = '01000000003';
+const COURIER_PASSWORD = 'Driver@1234';
+
+mkdirSync(OUT, { recursive: true });
+
+const log = (...args) => console.log('[drive]', ...args);
+const notes = [];
+function note(line) {
+  notes.push(line);
+  log(line);
+}
+
+function adb(args, { allowFail = false } = {}) {
+  try {
+    return execFileSync('adb', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    if (!allowFail) log('adb failed:', args.join(' '), String(error.stderr || error.message).slice(0, 200));
+    return '';
+  }
+}
+
+const sleep = (ms) => execFileSync('sleep', [String(ms / 1000)]);
+
+function parseNodes(xml) {
+  const nodes = [];
+  for (const match of xml.matchAll(/<node\b([^>]*?)\/?>/g)) {
+    const attrs = match[1];
+    const attr = (name) => {
+      const found = attrs.match(new RegExp(`${name}="([^"]*)"`));
+      return found ? found[1] : '';
+    };
+    const bounds = attr('bounds').match(/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/);
+    if (!bounds) continue;
+    const [x1, y1, x2, y2] = bounds.slice(1).map(Number);
+    nodes.push({
+      text: attr('text'),
+      desc: attr('content-desc'),
+      cls: attr('class'),
+      clickable: attr('clickable') === 'true',
+      x: Math.round((x1 + x2) / 2),
+      y: Math.round((y1 + y2) / 2),
+      x1,
+      y1,
+      x2,
+      y2,
+      area: (x2 - x1) * (y2 - y1),
+    });
+  }
+  return nodes;
+}
+
+function uiNodes() {
+  let nodes = [];
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    adb(['shell', 'uiautomator', 'dump', '/sdcard/ui.xml'], { allowFail: true });
+    const xml = adb(['shell', 'cat', '/sdcard/ui.xml'], { allowFail: true });
+    nodes = parseNodes(xml);
+    if (nodes.length > 0) return nodes;
+    sleep(900);
+  }
+  return nodes;
+}
+
+function shot(name) {
+  const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], {
+    encoding: 'buffer',
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  writeFileSync(`${OUT}/${name}.png`, png);
+  const texts = uiNodes()
+    .map((node) => node.text || node.desc)
+    .filter(Boolean);
+  writeFileSync(`${OUT}/${name}.txt`, `${texts.join('\n')}\n`);
+  log('captured', name, `${png.length} bytes, ${texts.length} text nodes`);
+  return texts;
+}
+
+function alive() {
+  return adb(['shell', 'pidof', PKG], { allowFail: true }).trim().length > 0;
+}
+
+function screenSignature() {
+  return uiNodes()
+    .map((node) => node.text || node.desc)
+    .filter(Boolean)
+    .join('|');
+}
+
+function crashDump(label) {
+  note(`APP PROCESS GONE after: ${label}`);
+  for (const [name, args] of [
+    ['crash', ['logcat', '-d', '-b', 'crash', '-v', 'time']],
+    ['main', ['logcat', '-d', '-v', 'time']],
+  ]) {
+    const body = adb(['shell', ...args], { allowFail: true });
+    writeFileSync(`${OUT}/crash-${label}-${name}.txt`, body || '(empty)');
+  }
+  try {
+    shot(`99-crash-${label}`);
+  } catch {}
+  const crash = adb(['shell', 'logcat', '-d', '-b', 'crash', '-v', 'time'], { allowFail: true });
+  const lines = crash
+    .split('\n')
+    .filter((line) => /FATAL|Exception|AndroidRuntime|flash/i.test(line))
+    .slice(0, 40);
+  note(`crash buffer excerpt:\n${lines.join('\n') || '(nothing matching)'}`);
+}
+
+function target(substring) {
+  const needle = String(substring).trim();
+  const nodes = uiNodes();
+  const label =
+    nodes.find((node) => node.text && node.text.includes(needle)) ||
+    nodes.find((node) => node.desc && node.desc.includes(needle));
+  if (!label) return null;
+  const holders = nodes.filter(
+    (node) =>
+      node.clickable && node.x1 <= label.x && node.x2 >= label.x && node.y1 <= label.y && node.y2 >= label.y,
+  );
+  holders.sort((a, b) => a.area - b.area);
+  return holders[0] || label;
+}
+
+function tapText(substring, { optional = false, label = null } = {}) {
+  const name = label || String(substring);
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    if (!alive()) {
+      crashDump(`before-tap-${name}`);
+      return false;
+    }
+    const before = screenSignature();
+    const node = target(substring);
+    if (!node) {
+      if (!optional) note(`not found on screen: ${substring}`);
+      return false;
+    }
+    adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+    sleep(2600);
+    if (!alive()) {
+      crashDump(`tap-${name}`);
+      return false;
+    }
+    const after = screenSignature();
+    if (after !== before) {
+      note(`tapped ${substring} at ${node.x},${node.y} -> screen changed`);
+      return true;
+    }
+    note(`tap on ${substring} changed nothing (attempt ${attempt})`);
+    sleep(600);
+  }
+  note(`gave up on ${substring}`);
+  return false;
+}
+
+function grantPermissions() {
+  for (const permission of [
+    'android.permission.ACCESS_FINE_LOCATION',
+    'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.POST_NOTIFICATIONS',
+  ]) {
+    adb(['shell', 'pm', 'grant', PKG, permission], { allowFail: true });
+  }
+}
+
+function keyboardShown() {
+  const dump = adb(['shell', 'dumpsys', 'input_method'], { allowFail: true });
+  return /mInputShown=true/.test(dump) || /mIsInputViewShown=true/.test(dump);
+}
+
+function hideKeyboard() {
+  if (!keyboardShown()) return;
+  adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+  sleep(700);
+}
+
+function waitForText(substring, timeoutMs = 15000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (target(substring)) return true;
+    sleep(1000);
+  }
+  return false;
+}
+
+function waitForFields(count, timeoutMs = 15000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+    if (fields.length >= count) return fields;
+    sleep(1000);
+  }
+  return [];
+}
+
+function typeInto(index, value) {
+  const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
+  const field = fields[index];
+  if (!field) {
+    note(`no input field at index ${index} (found ${fields.length})`);
+    return false;
+  }
+  adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
+  sleep(600);
+  adb(['shell', 'input', 'text', value]);
+  sleep(600);
+  hideKeyboard();
+  note(`typed into field ${index}`);
+  return true;
+}
+
+function back() {
+  adb(['shell', 'input', 'keyevent', '4']);
+  sleep(1800);
+}
+
+function deepLink(path, label) {
+  note(`deep link fallback -> ${path}`);
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `${SCHEME}://${path}`]);
+  sleep(3500);
+  if (!alive()) crashDump(`deeplink-${label}`);
+}
+
+function launchFresh() {
+  adb(['shell', 'pm', 'clear', PKG], { allowFail: true });
+  sleep(2000);
+  grantPermissions();
+  adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
+  sleep(12000);
+  if (target('أوافق وأكمل')) {
+    tapText('أوافق وأكمل', { label: 'accept-consent', optional: true });
+    sleep(2500);
+  }
+}
+
+function signIn(phone, password, tag) {
+  if (!waitForText('دخول', 20000)) note(`${tag}: login screen never appeared`);
+  const fields = waitForFields(2, 15000);
+  if (fields.length < 2) note(`${tag}: login fields missing (found ${fields.length})`);
+  shot(`${tag}-login`);
+  typeInto(0, phone);
+  typeInto(1, password);
+  tapText('دخول', { label: `${tag}-sign-in` });
+}
+
+function customerPass() {
+  note('--- customer pass ---');
+  launchFresh();
+  signIn(PHONE, PASSWORD, '10');
+
+  note(waitForText('الأكثر طلباً', 25000) || waitForText('مطاعم', 8000) ? 'home is up' : 'home never appeared');
+  sleep(2500);
+  shot('11-home');
+
+  // Into the featured shop, then add its first item.
+  if (tapText('الأكثر طلباً', { label: 'featured-shop', optional: true })) {
+    waitForText('المنيو', 12000) || waitForText('اللي متاح', 6000);
+    sleep(2000);
+    shot('12-vendor');
+    if (tapText('أضف', { label: 'add-item', optional: true })) {
+      sleep(1500);
+      shot('13-vendor-cart');
+      tapText('كمّل الطلب', { label: 'to-cart', optional: true });
+      waitForText('السلة', 12000);
+      sleep(2000);
+      shot('14-cart');
+      const addressField = uiNodes().filter((node) => node.cls.includes('EditText'));
+      if (addressField.length) typeInto(0, 'شارع الجمهورية، عمارة 12، الدور التاني');
+      sleep(800);
+      tapText('أكّد الطلب', { label: 'place-order', optional: true });
+      waitForText('طلبك وصل للمحل', 20000) || waitForText('الطلب', 8000);
+      sleep(3000);
+      shot('15-order');
+    } else {
+      note('the add button was not found on the vendor screen');
+    }
+  }
+
+  // Account tab, and the two dashboards' front doors.
+  deepLink('', 'home');
+  sleep(2500);
+  if (tapText('حسابي', { label: 'account-tab', optional: true })) {
+    sleep(2200);
+    shot('16-account');
+    if (tapText('افتح متجر على فلاش', { label: 'seller-join', optional: true })) {
+      sleep(2500);
+      shot('17-seller-join');
+      back();
+      sleep(1200);
+    }
+    if (tapText('سجّل طيار توصيل', { label: 'courier-join', optional: true })) {
+      sleep(2500);
+      shot('18-courier-join');
+      back();
+      sleep(1200);
+    }
+  }
+}
+
+function courierPass() {
+  note('--- courier pass ---');
+  adb(['shell', 'cmd', 'location', 'set-location-enabled', 'true'], { allowFail: true });
+  adb(['shell', 'settings', 'put', 'secure', 'location_mode', '3'], { allowFail: true });
+  launchFresh();
+  signIn(COURIER_PHONE, COURIER_PASSWORD, '20');
+
+  const up = waitForText('طيار توصيل', 25000) || waitForText('ابدأ الشغل', 10000);
+  note(up ? 'courier dashboard is up' : 'courier dashboard never appeared');
+  sleep(2500);
+  shot('21-courier');
+
+  adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+  sleep(1200);
+  if (tapText('ابدأ الشغل', { label: 'go-online', optional: true })) {
+    adb(['emu', 'geo', 'fix', '30.5488', '31.2049'], { allowFail: true });
+    sleep(9000);
+    shot('22-courier-online');
+  }
+}
+
+try {
+  customerPass();
+  courierPass();
+} catch (error) {
+  note(`drive threw: ${String(error && error.stack ? error.stack : error).slice(0, 600)}`);
+} finally {
+  writeFileSync(`${OUT}/notes.txt`, `${notes.join('\n')}\n`);
+  log('done, notes written');
+}
