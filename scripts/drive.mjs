@@ -1212,9 +1212,80 @@ function fixPass() {
   shot('25-courier-orders');
 }
 
+// The Android photo picker, driven by what is on screen rather than by
+// coordinates: it opens on the device's pictures, the first tile is the seeded
+// photo, and the confirm button is «Add» / «إضافة» / «Done» depending on the
+// build. Anything else is reported instead of guessed.
+function pickFirstPhoto(label) {
+  sleep(2500);
+  const tiles = uiNodes().filter((n) => n.clickable && n.cls.includes('ImageView') && n.area > 2000);
+  if (!tiles.length) {
+    note(`${label}: the photo picker showed no tiles`);
+    shot(`${label}-picker-empty`);
+    return false;
+  }
+  tiles.sort((a, b) => a.y - b.y || a.x - b.x);
+  adb(['shell', 'input', 'tap', String(tiles[0].x), String(tiles[0].y)]);
+  sleep(1800);
+  for (const word of ['Add', 'إضافة', 'Done', 'تم', 'اختيار']) {
+    if (target(word)) {
+      tapText(word, { label: `${label}-confirm`, optional: true });
+      sleep(2500);
+      note(`${label}: picked with «${word}»`);
+      return true;
+    }
+  }
+  note(`${label}: picked the first tile but found no confirm button`);
+  shot(`${label}-picker-open`);
+  return false;
+}
+
+// A courier applying from scratch, the way a person does it: the form, three
+// pictures out of the phone's own gallery, the terms, then the account screen.
+function courierApplyPass() {
+  note('--- courier: the application, end to end ---');
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'courier');
+  sleep(4500);
+  deepLink('courier/join', 'courier-join');
+  sleep(4500);
+  shot('31-courier-join-empty');
+
+  if (typeIntoPlaceholder('محمد أحمد علي', 'سواق تجربة فلاش', 'courier')) note('courier: name typed');
+  sleep(600);
+  if (typeIntoPlaceholder('01xxxxxxxxx', '01099000055', 'courier')) note('courier: phone typed');
+  sleep(600);
+  tapText('موتوسيكل', { label: 'courier-vehicle', optional: true });
+  sleep(800);
+  if (typeIntoPlaceholder('مثال: ٣٢٤٥ ر', '٤٥٦٧ ر', 'courier')) note('courier: plate typed');
+  sleep(1000);
+  adb(['shell', 'input', 'keyevent', '66']);
+  sleep(1000);
+  shot('32-courier-join-filled');
+
+  for (const [kind, label] of [['id_card', 'courier-photo-id'], ['selfie', 'courier-photo-selfie'], ['vehicle', 'courier-photo-vehicle']]) {
+    if (!tapId(`courier-pick-${kind}`, { optional: true, label })) {
+      note(`courier: the row for ${kind} was not there`);
+      continue;
+    }
+    pickFirstPhoto(label);
+    sleep(1200);
+  }
+  shot('33-courier-photos');
+
+  tapId('courier-terms', { optional: true, label: 'courier-terms' });
+  sleep(800);
+  shot('34-courier-terms');
+  tapId('courier-submit', { optional: true, label: 'courier-submit' });
+  sleep(6000);
+  shot('35-courier-account-pending');
+}
+
 try {
   installApk();
-  if (process.env.STAGE === 'fix') {
+  if (process.env.STAGE === 'courier') {
+    courierApplyPass();
+  } else if (process.env.STAGE === 'fix') {
     fixPass();
   } else if (process.env.STAGE === 'account') {
     accountPass();
