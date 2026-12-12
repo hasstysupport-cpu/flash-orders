@@ -910,12 +910,12 @@ function proofPass() {
   sleep(5500);
   shot('p3-receipt');
 
-  if (tapText('طلباتي', { label: 'proof-orders-tab', optional: true })) {
-    sleep(3000);
-    shot('p4-orders');
-  } else {
-    note('proof: the orders tab was not tappable');
-  }
+  // The tab bar label is not what a text search finds reliably; the route is
+  // /orders, so open it by its own deep link instead of hunting for the label.
+  deepLink('orders', 'proof-orders');
+  sleep(4500);
+  shot('p4-orders');
+  if (!target('طلباتي')) note('proof: the orders list did not open');
 }
 
 try {
