@@ -255,9 +255,22 @@ function hideKeyboard() {
     return;
   }
   if (!keyboardShown()) return;
-  adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
-  sleep(700);
-  if (!appInFront()) bringAppBack('after the BACK that hides the keyboard');
+  // ENTER closes the keyboard on a single-line field and leaves the screen where
+  // it is. BACK also closes it but pops the screen as well: on the register form
+  // that means login, and coming back through the sign-up link mounts a fresh
+  // form with every field empty again, which is what the last two walks kept
+  // doing. BACK is only a fallback when ENTER does not close it.
+  adb(['shell', 'input', 'keyevent', '66'], { allowFail: true });
+  sleep(600);
+  if (keyboardShown()) {
+    adb(['shell', 'input', 'keyevent', '66'], { allowFail: true });
+    sleep(500);
+  }
+  if (keyboardShown()) {
+    adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+    sleep(700);
+  }
+  if (!appInFront()) bringAppBack('after closing the keyboard');
 }
 
 function waitForText(substring, timeoutMs = 15000) {
