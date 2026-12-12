@@ -1156,7 +1156,9 @@ function accountPass() {
   if (!tapId('open-drawer', { optional: true, label: 'drawer' })) note('account: no drawer button on home');
   sleep(1800);
   shot('16-account-drawer');
-  if (!tapText('حسابي', { label: 'account-row', optional: true })) note('account: no «حسابي» row in the drawer');
+  // The drawer row is «الحساب», not «حسابي»: the first attempt looked for the
+  // wrong word and never left the drawer.
+  if (!tapText('الحساب', { label: 'account-row', optional: true })) note('account: no «الحساب» row in the drawer');
   sleep(4000);
   shot('16-account');
   // The notification titles were showing two raw English statuses; this is the
