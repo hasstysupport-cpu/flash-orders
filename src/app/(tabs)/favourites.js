@@ -73,12 +73,15 @@ export default function FavouritesScreen() {
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
-        <Txt size={20} weight="bold">
-          المفضلة
-        </Txt>
-        <Txt size={11} color={COLORS.muted}>
-          {shops.length} محل و{items.length} صنف
-        </Txt>
+        <View style={{ flex: 1 }}>
+          <Txt size={20} weight="bold">
+            المفضلة
+          </Txt>
+          <Txt size={11} color={COLORS.muted}>
+            {shops.length} محل و{items.length} صنف
+          </Txt>
+        </View>
+        <ComplaintButton />
       </View>
 
       <ScrollView
@@ -179,8 +182,6 @@ export default function FavouritesScreen() {
           );
         })}
       </ScrollView>
-
-      <ComplaintButton />
     </View>
   );
 }

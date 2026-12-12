@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import ComplaintButton from '../../components/ComplaintButton';
 import Icon from '../../components/Icon';
 import { Empty, Loading, Txt } from '../../components/ui';
 import { getMyOrders } from '../../lib/api';
@@ -52,12 +53,15 @@ export default function MyOrdersScreen() {
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
-        <Txt size={20} weight="bold">
-          طلباتي
-        </Txt>
-        <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
-          كل اللي طلبته من فلاش
-        </Txt>
+        <View style={{ flex: 1 }}>
+          <Txt size={20} weight="bold">
+            طلباتي
+          </Txt>
+          <Txt size={12} color={COLORS.muted} style={{ marginTop: 2 }}>
+            كل اللي طلبته من فلاش
+          </Txt>
+        </View>
+        <ComplaintButton />
       </View>
 
       <ScrollView

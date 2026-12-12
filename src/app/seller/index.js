@@ -251,7 +251,6 @@ export default function SellerDashboard() {
 
   return (
     <View style={styles.root}>
-      <ComplaintButton />
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <Pressable onPress={() => router.replace('/')} hitSlop={12}>
           <Icon name="chevron-forward" size={22} color={COLORS.ink} />
@@ -264,12 +263,11 @@ export default function SellerDashboard() {
             {shop?.status === 'approved' ? 'متجر موثّق' : 'مستني موافقة الإدارة'}
           </Txt>
         </View>
+        <ComplaintButton />
       </View>
 
       <ScrollView
-        /* Extra room at the bottom: the floating complaint button sits over
-           the last card on a small screen and was covering the cash notice. */
-        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 140, gap: SPACE.md }}
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom, gap: SPACE.md }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

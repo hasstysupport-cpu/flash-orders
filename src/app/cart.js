@@ -147,7 +147,6 @@ export default function CartScreen() {
 
   return (
     <View style={styles.root}>
-      <ComplaintButton />
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
           <Icon name="chevron-forward" size={22} color={COLORS.ink} />
@@ -160,6 +159,7 @@ export default function CartScreen() {
             {cart.shop?.name}
           </Txt>
         </View>
+        <ComplaintButton />
       </View>
 
       <ScrollView

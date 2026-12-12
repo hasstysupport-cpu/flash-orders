@@ -977,9 +977,39 @@ function qaPass() {
   shot('qa-v02-shop-closed');
 }
 
+// Every screen the complaint button appears on, photographed so the header
+// placement can be checked for overlap instead of assumed.
+function screensPass() {
+  note('--- screens: the complaint button on every screen it sits on ---');
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'screens');
+  sleep(4000);
+  shot('sc-home');
+  for (const [route, name] of [
+    ['orders', 'sc-orders'],
+    ['favourites', 'sc-favourites'],
+    ['offers', 'sc-offers'],
+    ['notifications', 'sc-notifications'],
+    ['cart', 'sc-cart'],
+  ]) {
+    deepLink(route, name);
+    sleep(4000);
+    shot(name);
+  }
+  deepLink(`vendor/${QA_OPEN_SHOP}`, 'sc-vendor');
+  sleep(4500);
+  shot('sc-vendor');
+  launchFresh();
+  signIn(SELLER_PHONE, SELLER_PASSWORD, 'screens-seller');
+  sleep(6000);
+  shot('sc-seller');
+}
+
 try {
   installApk();
-  if (process.env.STAGE === 'qa') {
+  if (process.env.STAGE === 'screens') {
+    screensPass();
+  } else if (process.env.STAGE === 'qa') {
     qaPass();
   } else if (process.env.STAGE === 'seller') {
     sellerPass2();

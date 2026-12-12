@@ -127,7 +127,7 @@ export default function VendorScreen() {
 
   return (
     <View style={styles.root}>
-      <ComplaintButton />
+      <ComplaintButton style={[styles.headerComplaint, { top: insets.top + SPACE.sm }]} />
       <ScrollView contentContainerStyle={{ paddingBottom: mine ? 150 : SPACE.xxl }} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <Photo uri={shop.cover_url} icon={typeIcon(shop.type)} iconSize={44} style={styles.heroImage} />
@@ -280,6 +280,7 @@ const styles = StyleSheet.create({
   hero: { height: 220, backgroundColor: COLORS.card },
   heroImage: { width: '100%', height: '100%' },
   heroShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(10,10,11,0.25)' },
+  headerComplaint: { position: 'absolute', top: 0, left: SPACE.lg, zIndex: 40 },
   back: {
     position: 'absolute',
     right: SPACE.lg,

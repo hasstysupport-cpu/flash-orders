@@ -13,6 +13,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 
+import ComplaintButton from '../../components/ComplaintButton';
 import { useDrawer } from '../../components/DrawerProvider';
 import Icon, { typeIcon } from '../../components/Icon';
 import Photo from '../../components/Photo';
@@ -187,6 +188,7 @@ export default function HomeScreen() {
               {(profile?.full_name || 'ف').slice(0, 1)}
             </Txt>
           </Pressable>
+          <ComplaintButton />
         </View>
 
         {promos.length ? (

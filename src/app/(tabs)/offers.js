@@ -63,14 +63,14 @@ export default function OffersScreen() {
 
   return (
     <View style={styles.root}>
-      <ComplaintButton />
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
           <Icon name="chevron-forward" size={22} color={COLORS.ink} />
         </Pressable>
-        <Txt size={19} weight="bold">
+        <Txt size={19} weight="bold" style={{ flex: 1 }}>
           العروض والأكواد
         </Txt>
+        <ComplaintButton />
       </View>
 
       <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl, gap: SPACE.md }}>

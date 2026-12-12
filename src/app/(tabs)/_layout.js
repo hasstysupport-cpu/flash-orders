@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import ComplaintButton from '../../components/ComplaintButton';
 import { DrawerProvider, useDrawer } from '../../components/DrawerProvider';
 import AppDrawer from '../../components/AppDrawer';
 import Icon from '../../components/Icon';
@@ -93,7 +92,6 @@ function CustomerTabs() {
         }}
       />
     </Tabs>
-    <ComplaintButton bottom={barHeight + 16} />
     <AppDrawer open={open} onClose={closeDrawer} />
     </View>
   );

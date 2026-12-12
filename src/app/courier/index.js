@@ -172,7 +172,6 @@ export default function CourierDashboard() {
 
   return (
     <View style={styles.root}>
-      <ComplaintButton />
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
         <View style={{ flex: 1 }}>
           <Txt size={12} color={COLORS.muted}>
@@ -194,6 +193,7 @@ export default function CourierDashboard() {
             {online ? 'شغّال' : 'ابدأ الشغل'}
           </Txt>
         </Pressable>
+        <ComplaintButton />
       </View>
 
       <ScrollView
