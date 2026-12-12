@@ -1053,6 +1053,12 @@ function v02Pass({ expectOpen = false } = {}) {
     deepLink('cart', 'v02-cart-fallback');
   }
   sleep(4500);
+  if (!waitForText('السلة', 8000)) {
+    note('v02: the cart did not open from the bar — deep linking instead');
+    deepLink('cart', 'v02-cart-again');
+    sleep(4000);
+  }
+  shot('v02-cart-open');
   // Fill the address and get the keyboard out of the way, so the only thing
   // standing between the cart and the order is the shop's state.
   if (typeInto(0, 'عنوان تجربة — مراجعة الجودة')) note('v02: address typed');
