@@ -67,6 +67,11 @@ jobs:
             # The log is captured live from before the walk starts, so a crash
             # early in the run is still in the file when the artifact is packed.
             mkdir -p screens
+            # A picture in the device gallery: the courier application asks for
+            # three photos out of the phone, so the picker has to have something
+            # to pick. The app's own asset is enough for the flow.
+            adb push assets/images/logo.png /sdcard/Pictures/logo.png
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/logo.png > /dev/null
             adb logcat -c
             (adb logcat -v threadtime > screens/logcat.txt 2>&1 &)
             STAGE=${{ github.event.inputs.stage || '1' }} node scripts/drive.mjs
