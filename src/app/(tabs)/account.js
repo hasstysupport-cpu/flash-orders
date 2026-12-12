@@ -85,7 +85,7 @@ export default function AccountScreen() {
             </View>
           </View>
 
-          <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+          <View style={[styles.menuCard, { marginTop: SPACE.md }]}>
             <LinkRow
               icon="storefront-outline"
               label={shop && shop.type !== 'driver' ? 'متجري' : 'افتح متجر على فلاش'}
@@ -109,7 +109,7 @@ export default function AccountScreen() {
             />
           </View>
 
-          <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+          <View style={[styles.menuCard, { marginTop: SPACE.md }]}>
             <LinkRow
               icon="person-outline"
               label="بياناتي"
@@ -132,7 +132,7 @@ export default function AccountScreen() {
             />
           </View>
 
-          <View style={[styles.card, { paddingVertical: SPACE.xs, marginTop: SPACE.md }]}>
+          <View style={[styles.menuCard, { marginTop: SPACE.md }]}>
             <LinkRow
               icon="shield-checkmark-outline"
               label="سياسة الخصوصية"
@@ -213,6 +213,18 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.orangeSoft,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // A card that holds rows stacked vertically. `card` is a row (avatar beside
+  // the name) and reusing it here laid the rows out side by side: only the
+  // first row of each group was on screen and the rest sat past the right edge,
+  // which is what those coloured slivers at the edge were.
+  menuCard: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.xs,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md },
   rowIcon: {
