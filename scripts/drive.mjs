@@ -343,6 +343,23 @@ function keepOnScreen(marker, recoverLink) {
   return false;
 }
 
+// Every navigation step ends with this: name the screen the walk believes it is
+// on, and say so in the notes when it is somewhere else. Where a way back is
+// known it takes it; otherwise the note is what makes the failure readable
+// instead of a cascade of taps that hit nothing.
+function expectScreen(marker, recoverLink, label) {
+  if (target(marker)) return true;
+  note(`expected ${marker}${label ? ` (${label})` : ''} but the screen is not it`);
+  if (recoverLink && tapText(recoverLink, { label: `recover-${label || marker}`, optional: true })) {
+    sleep(1800);
+    if (target(marker)) {
+      note(`recovered to ${marker}`);
+      return true;
+    }
+  }
+  return false;
+}
+
 function typeIntoPlaceholder(placeholder, value, screen) {
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const node = uiNodes().find((n) => `${n.text || ''}`.trim() === placeholder);
@@ -397,6 +414,7 @@ function launchFresh() {
     tapText('أوافق وأكمل', { label: 'accept-consent', optional: true });
     sleep(2500);
   }
+  expectScreen('دخول', null, 'after launch');
 }
 
 function signIn(phone, password, tag) {
@@ -669,6 +687,7 @@ function signOut() {
   const out = tapText('تسجيل خروج', { label: 'sign-out', optional: true });
   if (!out) note('sign-out row was not found on the account screen');
   sleep(3000);
+  expectScreen('دخول', null, 'after signing out');
 }
 
 function stageOnePass() {
@@ -687,6 +706,7 @@ function stageOnePass() {
     note('the sign-up link was not tappable on the login screen');
   }
   sleep(2500);
+  expectScreen('حساب جديد', 'معندكش حساب؟ سجّل', 'after the sign-up link');
   shot('s1-01-register');
   if (!waitForText('حساب جديد', 12000)) note('register screen never appeared');
   // The form is taller than the phone and uiautomator only reports what is on
@@ -765,6 +785,7 @@ function stageOnePass() {
   sleep(5000);
   deepLink('seller', 'seller');
   waitForText('طلبات جديدة', 20000);
+  expectScreen('طلبات جديدة', null, 'seller dashboard');
   sleep(2000);
   shot('s1-10-seller-order');
   if (tapText('اقبل الطلب', { label: 'seller-accept', optional: true })) {
