@@ -128,8 +128,19 @@ function alive() {
 // and every uiautomator dump then misses. pidof cannot see that, so ask the
 // window manager which window has focus.
 function appInFront() {
-  const dump = adb(['shell', 'dumpsys', 'window'], { allowFail: true });
-  return new RegExp(`mCurrentFocus=.*${PKG.replace(/\./g, '\\.')}`).test(dump);
+  // Two sources, because one of them lies on this image: `dumpsys window` on the
+  // API 33 emulator did not report mCurrentFocus with the package in it, so the
+  // check said "not in front" while the app was the app on screen. That sent the
+  // walk through bringAppBack after every field, and a fresh MainActivity lands
+  // on the login screen with the form empty. The resumed activity is the
+  // authoritative line; the window focus is only a fallback.
+  const activities = adb(['shell', 'dumpsys', 'activity', 'activities'], { allowFail: true });
+  const resumed = activities
+    .split('\n')
+    .find((line) => line.includes('topResumedActivity') || line.includes('mResumedActivity'));
+  if (resumed) return resumed.includes(PKG);
+  const windows = adb(['shell', 'dumpsys', 'window'], { allowFail: true });
+  return windows.includes('mCurrentFocus=') && windows.includes(PKG);
 }
 
 function bringAppBack(why) {
