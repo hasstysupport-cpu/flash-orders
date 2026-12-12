@@ -1236,15 +1236,27 @@ function pickFirstPhoto(label) {
     return false;
   }
   tiles.sort((a, b) => a.y - b.y || a.x - b.x);
-  adb(['shell', 'input', 'tap', String(tiles[0].x), String(tiles[0].y)]);
-  sleep(1800);
+  // The node that carries the tile's description can be the whole grid row,
+  // and the middle of a row is empty space to the right of the picture. The
+  // tile itself is the square at the row's left edge, so aim there.
+  const tile = tiles[0];
+  const side = Math.min(tile.x2 - tile.x1, tile.y2 - tile.y1);
+  const tapX = Math.round(tile.x1 + side / 2);
+  const tapY = Math.round(tile.y);
+  adb(['shell', 'input', 'tap', String(tapX), String(tapY)]);
+  sleep(2200);
+  note(`${label}: tapped the tile at ${tapX},${tapY} (node ${tile.x1},${tile.y1}-${tile.x2},${tile.y2})`);
+  if (!appInFront()) {
+    note(`${label}: the picker closed on the tap`);
+    return true;
+  }
   // A single-pick picker closes on the tap itself; only a multi-select one
   // leaves a confirm button behind.
   if (appInFront()) {
     note(`${label}: picked the first tile, picker closed`);
     return true;
   }
-  for (const word of ['Add', 'إضافة', 'Done', 'تم', 'اختيار']) {
+  for (const word of ['Add', 'إضافة', 'Done', 'تم', 'اختيار', 'Select']) {
     if (target(word)) {
       tapText(word, { label: `${label}-confirm`, optional: true });
       sleep(2500);
