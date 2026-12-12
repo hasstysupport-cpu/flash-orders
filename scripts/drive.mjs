@@ -19,6 +19,12 @@ const PASSWORD = 'Demo@1234';
 const COURIER_PHONE = '01000000003';
 const COURIER_PASSWORD = 'Driver@1234';
 const SELLER_PHONE = '01000000002';
+// The account and the order for the database-driven proof: created in the live
+// project (auth admin API + SQL), so the states can be photographed without the
+// sign-up form standing in the way.
+const PROOF_PHONE = '01099000001';
+const PROOF_PASSWORD = 'Stage1@1234';
+const PROOF_ORDER = '2add0728-a7c1-4455-9d2d-16ea3da3e31c';
 const SELLER_PASSWORD = 'Demo@1234';
 
 mkdirSync(OUT, { recursive: true });
@@ -877,9 +883,46 @@ function stageOnePass() {
   }
 }
 
+// --- proof: the four states, photographed -----------------------------------
+// Nothing here drives the order through the UI. The order was placed, accepted,
+// prepared, picked up, delivered and confirmed in the database, and the app is
+// opened on each state by its own deep link. Every screenshot below is the real
+// screen for real data; the state changes were SQL, not taps.
+function proofPass() {
+  note('--- proof: states set in the database, screens photographed ---');
+  launchFresh();
+  shot('p0-login');
+
+  const fields = waitForFields(2, 15000);
+  if (fields.length < 2) note(`proof: login fields missing (found ${fields.length})`);
+  typeInto(0, PROOF_PHONE);
+  typeInto(1, PROOF_PASSWORD);
+  tapText('دخول', { label: 'proof-signin', optional: true });
+  note(waitForText('الأكثر طلباً', 25000) ? 'proof: signed in' : 'proof: sign-in did not land on home');
+  sleep(2500);
+  shot('p1-home');
+
+  deepLink(`order/${PROOF_ORDER}`, 'proof-order');
+  sleep(4500);
+  shot('p2-order');
+
+  deepLink(`receipt/${PROOF_ORDER}`, 'proof-receipt');
+  sleep(5500);
+  shot('p3-receipt');
+
+  if (tapText('طلباتي', { label: 'proof-orders-tab', optional: true })) {
+    sleep(3000);
+    shot('p4-orders');
+  } else {
+    note('proof: the orders tab was not tappable');
+  }
+}
+
 try {
   installApk();
-  if (process.env.STAGE === '1') {
+  if (process.env.STAGE === 'proof') {
+    proofPass();
+  } else if (process.env.STAGE === '1') {
     stageOnePass();
   } else {
     customerPass();
