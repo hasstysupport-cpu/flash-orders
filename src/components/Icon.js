@@ -65,10 +65,15 @@ import {
   UserMinus,
   UtensilsCrossed,
   Wrench,
+  Zap,
 } from 'lucide-react-native';
 
 // Old name -> Lucide component. Keep this the only place a name is decided.
 const MAP = {
+  // The app's own mark: a bolt, not a flame. Without this entry Icon fell back
+  // to Circle and the receipt showed an empty ring where the mark should be.
+  flash: Zap,
+  bolt: Zap,
   search: Search,
   add: Plus,
   remove: Pencil,

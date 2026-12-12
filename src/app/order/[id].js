@@ -22,6 +22,7 @@ const LINE = {
   preparing: 'بيتجهز دلوقتي',
   on_the_way: 'الطلب في الطريق إليك',
   delivered: 'الطلب وصل. بالهنا والشفا',
+  confirmed: 'استلمت الطلب ودفعت كاش. الإيصال في طلباتي',
   cancelled: 'الطلب اتلغى',
 };
 
@@ -114,7 +115,12 @@ export default function OrderScreen() {
     );
   }
 
+  // 'confirmed' is past the last step, not off the scale: the stepper has no
+  // confirmed row, so findIndex answered -1 and every dot came out empty on a
+  // finished order.
   const stepIndex = ORDER_STEPS.findIndex((step) => step.status === order.status);
+  const lastStep = ORDER_STEPS.length - 1;
+  const progress = order.status === 'confirmed' ? lastStep : stepIndex;
   const active = ['placed', 'accepted', 'preparing', 'on_the_way'].includes(order.status);
 
   return (
@@ -170,8 +176,8 @@ export default function OrderScreen() {
 
           <View style={styles.card}>
             {ORDER_STEPS.map((step, index) => {
-              const passed = stepIndex >= index && order.status !== 'cancelled';
-              const current = index === stepIndex && order.status !== 'cancelled';
+              const passed = progress >= index && order.status !== 'cancelled';
+              const current = index === progress && order.status !== 'cancelled';
               return (
                 <View key={step.status} style={styles.stepRow}>
                   {/* The connector lives inside the dot's own column, so it can
@@ -183,7 +189,7 @@ export default function OrderScreen() {
                       {current ? <View style={styles.stepDotLive} /> : null}
                     </View>
                     {index < ORDER_STEPS.length - 1 ? (
-                      <View style={[styles.stepLine, stepIndex > index && styles.stepLineDone]} />
+                      <View style={[styles.stepLine, progress > index && styles.stepLineDone]} />
                     ) : null}
                   </View>
                   <Txt

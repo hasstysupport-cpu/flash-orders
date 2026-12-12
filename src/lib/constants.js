@@ -73,6 +73,9 @@ export const ORDER_STATUS_LABEL = {
   preparing: 'بيتجهز',
   on_the_way: 'في الطريق',
   delivered: 'وصل',
+  awaiting_confirmation: 'مستني تأكيدك',
+  confirmed: 'اتسلّم',
+  disputed: 'فيه شكوى',
   cancelled: 'اتلغى',
 };
 
