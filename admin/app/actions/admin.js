@@ -3,12 +3,16 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
+import { requireAdmin } from '@/lib/auth';
 import { broadcast } from '@/lib/push';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 
 // --- providers -------------------------------------------------------------
 
 export async function setProviderStatus(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const status = String(formData.get('status'));
 
@@ -26,6 +30,9 @@ export async function setProviderStatus(formData) {
 // placed here. The source is written too, so the map can tell a confirmed
 // device fix from a position an admin set by hand.
 export async function saveProviderLocation(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id') || '');
   const lat = Number(formData.get('lat'));
   const lng = Number(formData.get('lng'));
@@ -55,6 +62,9 @@ export async function saveProviderLocation(formData) {
 // --- plans -----------------------------------------------------------------
 
 export async function savePlan(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id') || '');
   if (!id) return;
 
@@ -76,6 +86,9 @@ export async function savePlan(formData) {
 // --- areas -----------------------------------------------------------------
 
 export async function saveArea(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const supabase = createAdminClient();
 
   const id = String(formData.get('id') || '');
@@ -97,6 +110,9 @@ export async function saveArea(formData) {
 }
 
 export async function deleteArea(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const supabase = createAdminClient();
   await supabase.from('areas').delete().eq('id', id);
@@ -106,6 +122,9 @@ export async function deleteArea(formData) {
 // --- categories ------------------------------------------------------------
 
 export async function saveCategory(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const supabase = createAdminClient();
 
   const id = String(formData.get('id') || '');
@@ -125,6 +144,9 @@ export async function saveCategory(formData) {
 }
 
 export async function deleteCategory(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const supabase = createAdminClient();
   await supabase.from('categories').delete().eq('id', id);
@@ -134,6 +156,9 @@ export async function deleteCategory(formData) {
 // --- broadcast -------------------------------------------------------------
 
 export async function sendBroadcast(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const title = String(formData.get('title') || '').trim();
   const body = String(formData.get('body') || '').trim();
   const role = String(formData.get('role') || 'all');
@@ -160,6 +185,9 @@ export async function sendBroadcast(formData) {
 // The banner image lives in the public `promos` storage bucket; the row keeps
 // only the URL plus where the banner points, so the app never hardcodes one.
 export async function savePromo(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const supabase = createAdminClient();
 
   const id = String(formData.get('id') || '');
@@ -208,6 +236,9 @@ export async function savePromo(formData) {
 }
 
 export async function deletePromo(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const supabase = createAdminClient();
   await supabase.from('promos').delete().eq('id', id);
@@ -217,6 +248,9 @@ export async function deletePromo(formData) {
 // --- complaints ------------------------------------------------------------
 
 export async function setComplaintStatus(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const status = String(formData.get('status'));
   if (!['open', 'fixing', 'closed'].includes(status)) return;
@@ -236,6 +270,9 @@ export async function setComplaintStatus(formData) {
 }
 
 export async function saveComplaintNote(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const note = String(formData.get('note') || '').trim();
   if (!id) return;
@@ -252,6 +289,9 @@ export async function saveComplaintNote(formData) {
 // --- support inbox ---------------------------------------------------------
 
 export async function replyToSupportTicket(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const ticketId = String(formData.get('ticket_id'));
   const body = String(formData.get('body') || '').trim();
   if (!ticketId || !body) return;
@@ -267,6 +307,9 @@ export async function replyToSupportTicket(formData) {
 }
 
 export async function setTicketStatus(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const ticketId = String(formData.get('ticket_id'));
   const status = String(formData.get('status'));
   if (!ticketId || !['open', 'answered', 'closed'].includes(status)) return;
@@ -280,6 +323,9 @@ export async function setTicketStatus(formData) {
 // --- settings --------------------------------------------------------------
 
 export async function saveSettings(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const keys = ['commission_percent', 'courier_offer_seconds', 'shop_response_seconds', 'retention_days'];
   const supabase = createAdminClient();
 
@@ -300,6 +346,9 @@ export async function saveSettings(formData) {
 }
 
 export async function replyToComplaint(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const reply = String(formData.get('reply') || '').trim();
   if (!id || !reply) return;
@@ -319,6 +368,9 @@ export async function replyToComplaint(formData) {
 }
 
 export async function assignComplaint(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const owner = String(formData.get('assigned_to') || '');
   if (!id) return;
@@ -333,6 +385,9 @@ export async function assignComplaint(formData) {
 }
 
 export async function closeComplaint(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const id = String(formData.get('id'));
   const reason = String(formData.get('close_reason') || '').trim();
   if (!id) return;
@@ -357,6 +412,9 @@ export async function closeComplaint(formData) {
 // the app with it. The panel never sees or chooses a password, and every issue
 // and every use lands in admin_audit with the admin's id and the time.
 export async function issuePasswordReset(_previous, formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top of every action.
+  await requireAdmin();
   const phone = String(formData.get('phone') || '').trim();
   if (!phone) return { error: 'مفيش رقم' };
 

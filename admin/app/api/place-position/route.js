@@ -1,11 +1,19 @@
 import { NextResponse } from 'next/server';
 
+import { getAdminProfile } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/server';
 
 // Saving a position an operator dragged on the map. The row records that the
 // position was set by hand, by whom, and when, and that becomes the position
 // the map and the app use from then on.
 export async function POST(request) {
+  // The panel layout's role check guards pages, not this route: an authenticated
+  // visitor who is not an admin must be refused here, before the service role
+  // client is built. Without this, any account that can sign in at /login can
+  // move a shop's pin with service-role rights.
+  const admin = await getAdminProfile();
+  if (!admin) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+
   const body = await request.json().catch(() => null);
   if (!body || !body.id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
 
@@ -23,7 +31,7 @@ export async function POST(request) {
       lng,
       coord_precision: 'manual',
       position_source: 'manual',
-      position_set_by: String(body.by || 'admin'),
+      position_set_by: String(admin.full_name || admin.phone || admin.id),
       position_set_at: new Date().toISOString(),
     })
     .eq('id', body.id);
