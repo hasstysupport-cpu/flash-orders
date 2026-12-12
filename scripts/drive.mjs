@@ -1218,7 +1218,18 @@ function fixPass() {
 // build. Anything else is reported instead of guessed.
 function pickFirstPhoto(label) {
   sleep(2500);
-  const tiles = uiNodes().filter((n) => n.clickable && n.cls.includes('ImageView') && n.area > 2000);
+  const nodes = uiNodes();
+  const size = /(\d+)x(\d+)/.exec(adb(['shell', 'wm', 'size']) || '');
+  const height = size ? Number(size[2]) : 1600;
+  // The picker's tiles carry a description («Photo taken on …») rather than a
+  // class the dump can be trusted on, so match the description first and fall
+  // back to the biggest unlabelled thing in the grid area below the tabs.
+  let tiles = nodes.filter(
+    (n) => n.area > 2000 && n.y > height * 0.45 && /photo taken|صورة|photo/i.test(`${n.desc || ''} ${n.text || ''}`),
+  );
+  if (!tiles.length) {
+    tiles = nodes.filter((n) => n.area > 20000 && n.y > height * 0.45 && !(n.text || n.desc));
+  }
   if (!tiles.length) {
     note(`${label}: the photo picker showed no tiles`);
     shot(`${label}-picker-empty`);
@@ -1227,6 +1238,12 @@ function pickFirstPhoto(label) {
   tiles.sort((a, b) => a.y - b.y || a.x - b.x);
   adb(['shell', 'input', 'tap', String(tiles[0].x), String(tiles[0].y)]);
   sleep(1800);
+  // A single-pick picker closes on the tap itself; only a multi-select one
+  // leaves a confirm button behind.
+  if (appInFront()) {
+    note(`${label}: picked the first tile, picker closed`);
+    return true;
+  }
   for (const word of ['Add', 'إضافة', 'Done', 'تم', 'اختيار']) {
     if (target(word)) {
       tapText(word, { label: `${label}-confirm`, optional: true });
@@ -1243,12 +1260,27 @@ function pickFirstPhoto(label) {
 // Login and account creation, tapped the way a person does it: pick a role on
 // the login card, then «معندكش حساب؟ سجّل», which carries that role into the
 // register screen.
+// Some taps are real but leave the text on screen identical: the login card's
+// role chips only move a highlight. Those are tapped by the node's own centre
+// and reported, without waiting for the screen to look different.
+function tapQuiet(substring, label) {
+  const node = target(substring);
+  if (!node) {
+    note(`${label}: no «${substring}» on screen`);
+    return false;
+  }
+  adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+  sleep(1300);
+  note(`${label}: tapped «${substring}» at ${node.x},${node.y}`);
+  return true;
+}
+
 function authPass() {
   note('--- login and account creation ---');
   launchFresh();
   sleep(2000);
   shot('a0-login');
-  if (tapText('طيار', { label: 'role-driver', optional: true })) {
+  if (tapQuiet('طيار', 'role-driver')) {
     sleep(1200);
     shot('a1-login-driver');
     if (tapId('go-register', { optional: true, label: 'go-register-driver' })) {
@@ -1258,7 +1290,7 @@ function authPass() {
       sleep(2000);
     } else note('auth: no «go-register» after picking طيار');
   } else note('auth: no «طيار» chip on the login card');
-  if (tapText('عميل', { label: 'role-customer', optional: true })) {
+  if (tapQuiet('عميل', 'role-customer')) {
     sleep(1000);
     if (tapId('go-register', { optional: true, label: 'go-register-customer' })) {
       sleep(3500);
