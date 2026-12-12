@@ -1146,9 +1146,26 @@ function allScreensPass() {
   shot('25-courier-orders');
 }
 
+// The account tab is hidden from the tab bar, so the deep link does not reach
+// it. This walks the way a person does: the drawer on the home screen.
+function accountPass() {
+  note('--- account screen, through the drawer ---');
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'account');
+  sleep(4500);
+  if (!tapId('open-drawer', { optional: true, label: 'drawer' })) note('account: no drawer button on home');
+  sleep(1800);
+  shot('16-account-drawer');
+  if (!tapText('حسابي', { label: 'account-row', optional: true })) note('account: no «حسابي» row in the drawer');
+  sleep(4000);
+  shot('16-account');
+}
+
 try {
   installApk();
-  if (process.env.STAGE === 'all') {
+  if (process.env.STAGE === 'account') {
+    accountPass();
+  } else if (process.env.STAGE === 'all') {
     allScreensPass();
   } else if (process.env.STAGE === 'v02') {
     v02Pass();
