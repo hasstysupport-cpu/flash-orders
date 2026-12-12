@@ -1034,7 +1034,10 @@ function v02Pass({ expectOpen = false } = {}) {
     for (let i = 0; i < 40 && !shut; i += 1) {
       deepLink(`vendor/${QA_CLOSED_SHOP}`, `v02-wait-${i}`);
       sleep(6000);
-      shut = Boolean(target('مقفول'));
+      // The word has to come from the status line, not from the shop's own
+      // description: on 12 Dec a «مقفول» inside the bio made this pass believe
+      // the shop was shut while it was open, and it ordered from it.
+      shut = Boolean(target('مقفول')) && !target('فاتح');
     }
     note(`v02: shop shut before the confirm: ${shut}`);
   }
