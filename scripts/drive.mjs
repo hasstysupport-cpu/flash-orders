@@ -1028,36 +1028,19 @@ function v02Pass({ expectOpen = false } = {}) {
   note(`v02: added from the shop screen: ${addOne}`);
   shot('v02-added');
 
-  let shut = false;
-  if (!expectOpen) {
-    note('v02: waiting for the shop to be shut from the outside');
-    for (let i = 0; i < 40 && !shut; i += 1) {
-      deepLink(`vendor/${QA_CLOSED_SHOP}`, `v02-wait-${i}`);
-      sleep(6000);
-      // The word has to come from the status line, not from the shop's own
-      // description: on 12 Dec a «مقفول» inside the bio made this pass believe
-      // the shop was shut while it was open, and it ordered from it.
-      shut = Boolean(target('مقفول')) && !target('فاتح');
-    }
-    note(`v02: shop shut before the confirm: ${shut}`);
-  }
-
-  if (!expectOpen && !shut) {
-    note('v02: the shop was never shut during the window — the cart is left alone so no order is placed');
-    deepLink('cart', 'v02-cart');
-    sleep(4500);
-    shot('v02-cart');
-    return;
-  }
-  // Straight to the cart with the item already in it. The app's own
-  // «كمّل الطلب» bar does not navigate under automation, and the point of this
-  // pass is the refusal at the last step, not the walk to it.
+  // The cart is opened while the shop is still open, and the shop is shut from
+  // the outside while the cart sits there. The refusal then has to come from
+  // the database: that is the thing under test, not the screen's own check.
   deepLink('cart', 'v02-cart');
   sleep(4000);
   if (!waitForText('السلة', 8000)) {
     note('v02: the cart screen never appeared');
     deepLink('cart', 'v02-cart-again');
     sleep(4000);
+  }
+  if (!expectOpen) {
+    note('v02: the cart is open, waiting for the shop to be shut from the outside');
+    sleep(120000);
   }
   shot('v02-cart-open');
   // The QA customer has a saved address, so the cart is ready to order without
