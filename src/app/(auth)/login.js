@@ -94,10 +94,10 @@ export default function LoginScreen() {
                     onPress={() => setRole(item.key)}
                     style={[styles.role, active && styles.roleActive]}
                   >
-                    <Txt size={14} weight="bold" color={active ? '#FFFFFF' : COLORS.muted}>
+                    <Txt size={14} weight="bold" color={active ? COLORS.onAccent : COLORS.muted}>
                       {item.label}
                     </Txt>
-                    <Txt size={10} color={active ? 'rgba(255,255,255,0.8)' : COLORS.faint}>
+                    <Txt size={10} color={active ? 'rgba(0,0,0,0.62)' : COLORS.faint}>
                       {item.hint}
                     </Txt>
                   </Pressable>
@@ -191,10 +191,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     gap: 2,
   },
+  // The selected chip wears the same amber as every other chosen thing in the
+  // app (the vehicle chips on the courier form, the category chips on a
+  // complaint); the brand red stays for the logo and for destructive actions.
   roleActive: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
-    shadowColor: COLORS.accent,
+    backgroundColor: COLORS.orange,
+    borderColor: COLORS.orange,
+    shadowColor: COLORS.orange,
     shadowOpacity: 0.45,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
