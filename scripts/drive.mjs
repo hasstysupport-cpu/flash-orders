@@ -258,14 +258,29 @@ function typeInto(index, value) {
   const fields = uiNodes().filter((node) => node.cls.includes('EditText'));
   const field = fields[index];
   if (!field) {
+    // No field left to type into is the first sign the app is gone: the stage-1
+    // walk lost the app here on 12 Dec and nothing downstream could say why.
+    if (!alive()) crashDump(`type-${index}-no-field`);
     note(`no input field at index ${index} (found ${fields.length})`);
     return false;
   }
   adb(['shell', 'input', 'tap', String(field.x), String(field.y)]);
   sleep(600);
+  if (!alive()) {
+    crashDump(`type-${index}-after-tap`);
+    return false;
+  }
   adb(['shell', 'input', 'text', value]);
   sleep(600);
+  if (!alive()) {
+    crashDump(`type-${index}-after-text`);
+    return false;
+  }
   hideKeyboard();
+  if (!alive()) {
+    crashDump(`type-${index}-after-keyboard-hide`);
+    return false;
+  }
   note(`typed into field ${index}`);
   return true;
 }

@@ -59,7 +59,14 @@ jobs:
             adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
             sleep 3
             adb shell settings put secure show_ime_with_hard_keyboard 0
+            # The log is captured live from before the walk starts, so a crash
+            # early in the run is still in the file when the artifact is packed.
+            mkdir -p screens
+            adb logcat -c
+            (adb logcat -v threadtime > screens/logcat.txt 2>&1 &)
             STAGE=1 node scripts/drive.mjs
+            adb logcat -d -v threadtime >> screens/logcat.txt 2>&1 || true
+            adb logcat -d -b crash -v time > screens/crash-buffer.txt 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
