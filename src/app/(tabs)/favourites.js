@@ -73,7 +73,7 @@ export default function FavouritesScreen() {
   return (
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + SPACE.sm }]}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <Txt size={20} weight="bold">
             المفضلة
           </Txt>
@@ -189,11 +189,13 @@ export default function FavouritesScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
   header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACE.sm,
     paddingHorizontal: SPACE.lg,
     paddingBottom: SPACE.md,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.line,
-    gap: 2,
   },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   accentBar: { width: 3, height: 16, borderRadius: 2, backgroundColor: COLORS.orange },

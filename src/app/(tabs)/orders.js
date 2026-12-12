@@ -140,7 +140,15 @@ export default function MyOrdersScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  header: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md },
+  // A row, not a column: the complaint button sits beside the title, and a
+  // flex child inside a column header collapses to nothing.
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.md,
+  },
   card: {
     backgroundColor: COLORS.card,
     borderRadius: RADIUS.md,
