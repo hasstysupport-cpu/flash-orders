@@ -1183,8 +1183,13 @@ function fixPass() {
     note('fix: the drawer row for the account screen was not tappable by id');
     tapText('الحساب', { label: 'account-row', optional: true });
   }
-  sleep(4000);
+  // Longer settle: the first shot caught what looked like a second copy of the
+  // row cards clipped at the right edge, which may have been a stale frame from
+  // the screen transition rather than anything drawn by the screen.
+  sleep(8000);
   shot('16-account');
+  sleep(3000);
+  shot('16-account-b');
   deepLink(`conversation/${QA_OPEN_SHOP}`, 'chat');
   sleep(5000);
   shot('19-chat');
