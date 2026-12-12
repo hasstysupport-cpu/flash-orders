@@ -1046,11 +1046,18 @@ function v02Pass({ expectOpen = false } = {}) {
     shot('v02-cart');
     return;
   }
-  deepLink('cart', 'v02-cart');
+  // Through the app's own «كمّل الطلب» bar: the same road a customer takes,
+  // and it keeps working after the shop is shut because the cart is already full.
+  if (!tapText('كمّل الطلب', { label: 'v02-open-cart', optional: true })) {
+    note('v02: the cart bar was not there — falling back to the deep link');
+    deepLink('cart', 'v02-cart-fallback');
+  }
   sleep(4500);
-  // Fill the address and scroll to the button, so the only thing standing
-  // between the cart and the order is the shop's state.
+  // Fill the address and get the keyboard out of the way, so the only thing
+  // standing between the cart and the order is the shop's state.
   if (typeInto(0, 'عنوان تجربة — مراجعة الجودة')) note('v02: address typed');
+  sleep(1000);
+  adb(['shell', 'input', 'keyevent', '66']);
   sleep(1200);
   adb(['shell', 'input', 'swipe', '360', '1200', '360', '700', '300']);
   sleep(1500);
