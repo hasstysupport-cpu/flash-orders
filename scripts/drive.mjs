@@ -310,6 +310,53 @@ function typeInto(index, value) {
   return true;
 }
 
+// The register form is a ScrollView taller than the phone: uiautomator only
+// reports the fields that are on screen, so the email, password and confirm
+// fields do not exist in the tree until the form is scrolled. Scroll until the
+// wanted field index is present, then type into it.
+function fieldCount() {
+  return uiNodes().filter((node) => node.cls.includes('EditText')).length;
+}
+
+function scrollFormUp() {
+  adb(['shell', 'input', 'swipe', '360', '1250', '360', '800', '280'], { allowFail: true });
+  sleep(900);
+}
+
+// Typing by the field's own placeholder is safer than counting positions: the
+// form re-indexes as it scrolls, so "the second field" means something different
+// before and after a swipe, while "name@example.com" means one field.
+function typeIntoPlaceholder(placeholder, value) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const node = uiNodes().find((n) => `${n.text || ''}`.trim() === placeholder);
+    if (node) {
+      adb(['shell', 'input', 'tap', String(node.x), String(node.y)]);
+      sleep(500);
+      if (!alive()) {
+        crashDump(`placeholder-${placeholder}`);
+        return false;
+      }
+      adb(['shell', 'input', 'text', value]);
+      sleep(500);
+      hideKeyboard();
+      note(`typed ${placeholder}`);
+      return true;
+    }
+    scrollFormUp();
+  }
+  note(`no field carrying the placeholder ${placeholder}`);
+  return false;
+}
+
+function typeIntoScrolled(index, value) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (fieldCount() > index) return typeInto(index, value);
+    scrollFormUp();
+  }
+  note(`field ${index} never appeared after scrolling (found ${fieldCount()})`);
+  return false;
+}
+
 function back() {
   adb(['shell', 'input', 'keyevent', '4']);
   sleep(1800);
@@ -624,11 +671,23 @@ function stageOnePass() {
   sleep(2500);
   shot('s1-01-register');
   if (!waitForText('حساب جديد', 12000)) note('register screen never appeared');
-  typeInto(0, 'عميل اختبار');
-  typeInto(1, phone);
-  typeInto(2, email);
-  typeInto(3, password);
-  typeInto(4, password);
+  // The form is taller than the phone and uiautomator only reports what is on
+  // screen, so each field is found by its placeholder, scrolling as needed.
+  // If the placeholders are not in the tree at all, fall back to positions.
+  if (typeIntoPlaceholder('اسمك زي ما تحب', 'عميل اختبار')) {
+    typeIntoPlaceholder('01xxxxxxxxx', phone);
+    typeIntoPlaceholder('name@example.com', email);
+    typeIntoPlaceholder('6 حروف على الأقل', password);
+    typeIntoPlaceholder('اكتبه تاني', password);
+  } else {
+    note('placeholders not found; typing by position instead');
+    typeInto(0, 'عميل اختبار');
+    typeInto(1, phone);
+    scrollFormUp();
+    typeIntoScrolled(0, email);
+    typeIntoScrolled(1, password);
+    typeIntoScrolled(2, password);
+  }
   shot('s1-02-register-filled');
   tapText('سجّل', { label: 'register-submit', optional: true });
   const home = waitForText('الأكثر طلباً', 25000) || waitForText('مطاعم', 8000);
