@@ -184,7 +184,12 @@ export default function PlacesScreen() {
         style={{ marginBottom: SPACE.sm }}
       />
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, maxHeight: 44 }}
+        contentContainerStyle={[styles.chips, { alignItems: 'center' }]}
+      >
         <Pressable onPress={() => setCategory(null)} style={[styles.chip, !category && styles.chipOn]}>
           <Txt size={12} weight="semi" color={!category ? COLORS.onAccent : COLORS.muted}>
             الكل
@@ -217,6 +222,7 @@ export default function PlacesScreen() {
           }}
           onRegionChange={handleRegionChange}
           focus={focus}
+          fit={searching}
           initialCenter={FUWWAH}
         />
 

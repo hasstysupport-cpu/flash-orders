@@ -89,8 +89,9 @@ function NativePlacesMap({
   onSelect,
   onRegionChange,
   focus = null,
+  fit = false,
   initialCenter,
-  initialZoom = 13,
+  initialZoom = 11.5,
   style,
 }) {
   const { Map, Camera, GeoJSONSource, Layer } = lib;
@@ -116,6 +117,25 @@ function NativePlacesMap({
       duration: 700,
     });
   }, [focus]);
+
+  // لما البحث أو الفلتر هو اللي بيحدد الأماكن، الخريطة تتظبط على نتايجها.
+  // من غير كده الأماكن ممكن تكون بره الشاشة، والمستخدم يشوف خريطة فاضية.
+  useEffect(() => {
+    if (!fit || !places?.length) return;
+    const lats = places.map((place) => Number(place.lat)).filter(Number.isFinite);
+    const lngs = places.map((place) => Number(place.lng)).filter(Number.isFinite);
+    if (!lats.length || !lngs.length) return;
+
+    if (lats.length === 1) {
+      cameraRef.current?.flyTo({ center: [lngs[0], lats[0]], zoom: 15, duration: 600 });
+      return;
+    }
+
+    cameraRef.current?.fitBounds(
+      [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)],
+      { padding: { top: 48, right: 48, bottom: 48, left: 48 }, duration: 600 },
+    );
+  }, [fit, places]);
 
   useEffect(
     () => () => {

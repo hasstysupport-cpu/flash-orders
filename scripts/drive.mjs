@@ -935,24 +935,33 @@ function placesPass() {
   if (!target('أماكن فوه')) note('places: the map screen did not open');
   if (target('محتاجة نسخة development build')) note('places: the native map module is missing from this build');
 
-  if (tapText('صيدلية', { label: 'places-row', optional: true })) {
-    sleep(3500);
-    shot('pl1-place');
-  } else {
-    note('places: no place row to tap');
-  }
-
+  // الفلتر الأول: بعد ما بيتفلتر فيه صفوف على الشاشة، فاختيار مكان بيبقى ممكن.
   if (tapText('صحة', { label: 'places-filter-health', optional: true })) {
-    sleep(3500);
+    sleep(4000);
     shot('pl2-filter-health');
+    if (tapText('مستشفى', { label: 'places-row', optional: true })) {
+      sleep(3500);
+      shot('pl1-place');
+    } else {
+      note('places: no place row to tap after the filter');
+    }
   } else {
     note('places: the health filter chip was not found');
   }
 
-  const searchFields = waitForFields(1, 8000);
-  if (searchFields.length >= 1) {
+  // البحث: لو الشاشة رجعت للرئيسية بعد الكيبورد، بنرجع نفتحها ونكتب تاني.
+  if (waitForFields(1, 8000).length >= 1) {
     typeInto(0, 'صيدلية');
-    sleep(4500);
+    sleep(4000);
+    if (!target('أماكن فوه')) {
+      note('places: the screen bounced after typing, opening it again');
+      deepLink('places', 'places-again');
+      sleep(5000);
+      if (waitForFields(1, 8000).length >= 1) {
+        typeInto(0, 'صيدلية');
+        sleep(4500);
+      }
+    }
     shot('pl3-search');
   } else {
     note('places: the search field was not found');
