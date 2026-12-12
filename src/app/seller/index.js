@@ -320,19 +320,22 @@ export default function SellerDashboard() {
           <Txt size={16} weight="bold">
             خطتك مع فلاش
           </Txt>
-          <Txt size={12} weight="semi" color={COLORS.orange}>
-            {plan
-              ? plan.period === 'month'
-                ? `${plan.name} — ${Number(plan.price)} ج كل شهر`
-                : `${plan.name} — ${Number(plan.commission_pct)}% على كل طلب`
-              : `عمولة ${plans.find((row) => row.code === 'commission')?.commission_pct ?? 10}% على كل طلب`}
-          </Txt>
           <Pressable onPress={() => setChangingPlan((value) => !value)} disabled={busy} testID="change-plan">
             <Txt size={11} color={COLORS.muted}>
               {changingPlan ? 'إلغاء' : 'تغيير الخطة'}
             </Txt>
           </Pressable>
         </View>
+
+        {/* The plan line gets its own row: inside the header row it ran past both
+            edges at this width and «الخطة» was clipped. */}
+        <Txt size={12} weight="semi" color={COLORS.orange} style={{ marginTop: 4 }}>
+          {plan
+            ? plan.period === 'month'
+              ? `${plan.name} — ${Number(plan.price)} ج كل شهر`
+              : `${plan.name} — ${Number(plan.commission_pct)}% على كل طلب`
+            : `عمولة ${plans.find((row) => row.code === 'commission')?.commission_pct ?? 10}% على كل طلب`}
+        </Txt>
 
         {changingPlan ? plans.map((row) => {
           const active = plan?.code === row.code;

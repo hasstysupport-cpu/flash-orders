@@ -1168,9 +1168,47 @@ function accountPass() {
   shot('15-notifications');
 }
 
+// The screens that needed a second take: the account screen through the drawer,
+// a chat thread with real messages in it, the seller dashboard after the plan
+// line was given its own row, and the two courier screens after the order
+// address stopped carrying a raw status.
+function fixPass() {
+  note('--- re-shoot: account, chat, seller plan line, courier ---');
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'fix');
+  sleep(4500);
+  if (!tapId('open-drawer', { optional: true, label: 'drawer' })) note('fix: no drawer button');
+  sleep(1800);
+  if (!tapText('الحساب', { label: 'account-row', optional: true })) note('fix: no «الحساب» row in the drawer');
+  sleep(4000);
+  shot('16-account');
+  deepLink(`conversation/${QA_OPEN_SHOP}`, 'chat');
+  sleep(5000);
+  shot('19-chat');
+
+  launchFresh();
+  signIn(SELLER_PHONE, SELLER_PASSWORD, 'fix-seller');
+  sleep(5000);
+  deepLink('seller', 'seller');
+  sleep(4500);
+  shot('21-seller-dashboard');
+
+  launchFresh();
+  signIn(COURIER_PHONE, COURIER_PASSWORD, 'fix-courier');
+  sleep(5000);
+  deepLink('courier', 'courier');
+  sleep(4500);
+  shot('24-courier-dashboard');
+  deepLink('courier/orders', 'courier-orders');
+  sleep(4000);
+  shot('25-courier-orders');
+}
+
 try {
   installApk();
-  if (process.env.STAGE === 'account') {
+  if (process.env.STAGE === 'fix') {
+    fixPass();
+  } else if (process.env.STAGE === 'account') {
     accountPass();
   } else if (process.env.STAGE === 'all') {
     allScreensPass();
