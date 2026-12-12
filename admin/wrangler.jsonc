@@ -1,0 +1,26 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"main": ".open-next/worker.js",
+	"name": "flash-admin",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "flash-admin"
+		}
+	],
+	// Public Supabase values. The publishable key is safe in the browser; it is
+	// the same key the phone app ships. No secret belongs in this file.
+	"vars": {
+		"NEXT_PUBLIC_SUPABASE_URL": "https://bbufyzatmeuhjmkoqrmc.supabase.co",
+		"NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_q9Ki9A0G0zLU-I2ooCu2QQ_qqks4PQL"
+	},
+	"observability": {
+		"enabled": true
+	}
+}
