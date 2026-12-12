@@ -918,12 +918,59 @@ function proofPass() {
   if (!target('طلباتي')) note('proof: the orders list did not open');
 }
 
+// --- places: the فوه map -----------------------------------------------------
+// الشاشة جديدة، فليها مشوار لوحدها: دخول، فتحها من اللينك بتاعها، صورة، فلتر
+// فئة، بحث، اختيار مكان، وشاشة التحميل الأوفلاين. الخريطة MapLibre Native،
+// فالصورة هي الدليل الوحيد إن الـ tiles والدبابيس اترسمت فعلًا.
+function placesPass() {
+  note('--- places: the فوه map ---');
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'places');
+  note(waitForText('الأكثر طلباً', 25000) ? 'places: signed in' : 'places: sign-in did not land on home');
+  sleep(2000);
+
+  deepLink('places', 'places-map');
+  sleep(9000);
+  shot('pl0-map');
+  if (!target('أماكن فوه')) note('places: the map screen did not open');
+  if (target('محتاجة نسخة development build')) note('places: the native map module is missing from this build');
+
+  if (tapText('صيدلية', { label: 'places-row', optional: true })) {
+    sleep(3500);
+    shot('pl1-place');
+  } else {
+    note('places: no place row to tap');
+  }
+
+  if (tapText('صحة', { label: 'places-filter-health', optional: true })) {
+    sleep(3500);
+    shot('pl2-filter-health');
+  } else {
+    note('places: the health filter chip was not found');
+  }
+
+  const searchFields = waitForFields(1, 8000);
+  if (searchFields.length >= 1) {
+    typeInto(0, 'صيدلية');
+    sleep(4500);
+    shot('pl3-search');
+  } else {
+    note('places: the search field was not found');
+  }
+
+  deepLink('places-offline', 'places-offline');
+  sleep(5000);
+  shot('pl4-offline');
+}
+
 try {
   installApk();
   if (process.env.STAGE === 'proof') {
     proofPass();
   } else if (process.env.STAGE === '1') {
     stageOnePass();
+  } else if (process.env.STAGE === 'places') {
+    placesPass();
   } else {
     customerPass();
     sellerPass();
