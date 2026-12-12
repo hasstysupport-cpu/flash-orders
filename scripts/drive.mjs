@@ -1005,9 +1005,37 @@ function screensPass() {
   shot('sc-seller');
 }
 
+// V-02, step 5: a customer tries to order from a shop that is shut. The case
+// asks whether the order is refused or simply goes through.
+function v02Pass() {
+  note('--- v02: ordering from a shop that is shut ---');
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'v02');
+  sleep(4000);
+  deepLink(`vendor/${QA_CLOSED_SHOP}`, 'v02-shop');
+  sleep(4500);
+  shot('v02-shop');
+  if (!tapText('أضف', { label: 'v02-add-first', optional: true })) note('v02: no add button on the shut shop');
+  sleep(2000);
+  shot('v02-added');
+  deepLink('cart', 'v02-cart');
+  sleep(4500);
+  shot('v02-cart');
+  if (target('أكّد الطلب')) {
+    tapText('أكّد الطلب', { label: 'v02-confirm', optional: true });
+    sleep(6000);
+    shot('v02-after-confirm');
+  } else {
+    note('v02: no confirm button on the cart');
+  }
+  note(`v02 screen after confirm: ${target('تم الطلب') ? 'order placed' : 'no order confirmation on screen'}`);
+}
+
 try {
   installApk();
-  if (process.env.STAGE === 'screens') {
+  if (process.env.STAGE === 'v02') {
+    v02Pass();
+  } else if (process.env.STAGE === 'screens') {
     screensPass();
   } else if (process.env.STAGE === 'qa') {
     qaPass();
