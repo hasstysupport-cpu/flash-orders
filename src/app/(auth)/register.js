@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import Button from '../../components/Button';
@@ -25,30 +25,50 @@ export default function RegisterScreen() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // The form is taller than a 360x800 phone, so a field that fails can be below
+  // the fold while the error is already on screen. Each field reports where it
+  // sits in the content, and a failed submit scrolls to the one that needs him.
+  const scroller = useRef(null);
+  const offsets = useRef({});
+  const remember = (key) => (event) => {
+    offsets.current[key] = event.nativeEvent.layout.y;
+  };
+  const showField = (key) => {
+    const y = offsets.current[key];
+    if (typeof y === 'number') {
+      scroller.current?.scrollTo({ y: Math.max(y - 24, 0), animated: true });
+    }
+  };
+
   const submit = async () => {
     setError('');
     setNote('');
 
     if (fullName.trim().length < 3) {
       setError('اكتب اسمك بالكامل');
+      showField('fullName');
       return;
     }
     if (!EGYPT_PHONE.test(phone.trim())) {
       setError('رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015');
+      showField('phone');
       return;
     }
     // The email is the only address we can reach the customer on if he loses
     // his password, so it is required and has to look like an address.
     if (!EMAIL_RE.test(email.trim())) {
       setError('اكتب إيميل صح، هنستخدمه لو نسيت الباسورد');
+      showField('email');
       return;
     }
     if (password.length < MIN_PASSWORD) {
       setError('الباسورد لازم 6 حروف أو أكتر');
+      showField('password');
       return;
     }
     if (password !== confirm) {
       setError('الباسورد مش متطابق');
+      showField('confirm');
       return;
     }
 
@@ -112,7 +132,11 @@ export default function RegisterScreen() {
       style={{ flex: 1, backgroundColor: COLORS.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={{ padding: SPACE.xl, paddingTop: SPACE.xxl }}>
+      <ScrollView
+        ref={scroller}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: SPACE.xl, paddingTop: SPACE.xxl, paddingBottom: SPACE.xxl }}
+      >
         <Txt size={26} weight="bold">
           {asDriver ? 'حساب طيار جديد' : 'حساب جديد'}
         </Txt>
@@ -120,37 +144,47 @@ export default function RegisterScreen() {
           {asDriver ? 'سجّل وابعت طلب التفعيل، وبعدها تستقبل المشاوير' : 'رقمك هو حسابك، والإيميل للاسترجاع بس'}
         </Txt>
 
-        <Field label="الاسم" value={fullName} onChangeText={setFullName} placeholder="اسمك زي ما تحب" />
-        <Field
-          label="رقم الموبايل"
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="01xxxxxxxxx"
-          keyboardType="phone-pad"
-          maxLength={11}
-        />
-        <Field
-          label="الإيميل"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="name@example.com"
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        <Field
-          label="الباسورد"
-          value={password}
-          onChangeText={setPassword}
-          placeholder="6 حروف على الأقل"
-          secureTextEntry
-        />
-        <Field
-          label="تأكيد الباسورد"
-          value={confirm}
-          onChangeText={setConfirm}
-          placeholder="اكتبه تاني"
-          secureTextEntry
-        />
+        <View onLayout={remember('fullName')}>
+          <Field label="الاسم" value={fullName} onChangeText={setFullName} placeholder="اسمك زي ما تحب" />
+        </View>
+        <View onLayout={remember('phone')}>
+          <Field
+            label="رقم الموبايل"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="01xxxxxxxxx"
+            keyboardType="phone-pad"
+            maxLength={11}
+          />
+        </View>
+        <View onLayout={remember('email')}>
+          <Field
+            label="الإيميل"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="name@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+        </View>
+        <View onLayout={remember('password')}>
+          <Field
+            label="الباسورد"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="6 حروف على الأقل"
+            secureTextEntry
+          />
+        </View>
+        <View onLayout={remember('confirm')}>
+          <Field
+            label="تأكيد الباسورد"
+            value={confirm}
+            onChangeText={setConfirm}
+            placeholder="اكتبه تاني"
+            secureTextEntry
+          />
+        </View>
 
         <ErrorNote message={error} />
 

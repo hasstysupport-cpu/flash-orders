@@ -326,7 +326,24 @@ function scrollFormUp() {
 // Typing by the field's own placeholder is safer than counting positions: the
 // form re-indexes as it scrolls, so "the second field" means something different
 // before and after a swipe, while "name@example.com" means one field.
-function typeIntoPlaceholder(placeholder, value) {
+// A BACK press that lands while the keyboard is already closed pops the screen
+// instead: the register form goes back to login, and the fields that get typed
+// afterwards are the login's. So after each field, check the screen is still the
+// one we meant to be on and walk back to it if it is not.
+function keepOnScreen(marker, recoverLink) {
+  if (target(marker)) return true;
+  if (recoverLink && tapText(recoverLink, { label: `recover-${marker}`, optional: true })) {
+    sleep(1800);
+    if (target(marker)) {
+      note(`recovered to ${marker}`);
+      return true;
+    }
+  }
+  note(`lost the screen ${marker}`);
+  return false;
+}
+
+function typeIntoPlaceholder(placeholder, value, screen) {
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const node = uiNodes().find((n) => `${n.text || ''}`.trim() === placeholder);
     if (node) {
@@ -339,6 +356,7 @@ function typeIntoPlaceholder(placeholder, value) {
       adb(['shell', 'input', 'text', value]);
       sleep(500);
       hideKeyboard();
+      if (screen) keepOnScreen(screen.marker, screen.recover);
       note(`typed ${placeholder}`);
       return true;
     }
@@ -674,11 +692,12 @@ function stageOnePass() {
   // The form is taller than the phone and uiautomator only reports what is on
   // screen, so each field is found by its placeholder, scrolling as needed.
   // If the placeholders are not in the tree at all, fall back to positions.
-  if (typeIntoPlaceholder('اسمك زي ما تحب', 'عميل اختبار')) {
-    typeIntoPlaceholder('01xxxxxxxxx', phone);
-    typeIntoPlaceholder('name@example.com', email);
-    typeIntoPlaceholder('6 حروف على الأقل', password);
-    typeIntoPlaceholder('اكتبه تاني', password);
+  const registerScreen = { marker: 'حساب جديد', recover: 'معندكش حساب؟ سجّل' };
+  if (typeIntoPlaceholder('اسمك زي ما تحب', 'عميل اختبار', registerScreen)) {
+    typeIntoPlaceholder('01xxxxxxxxx', phone, registerScreen);
+    typeIntoPlaceholder('name@example.com', email, registerScreen);
+    typeIntoPlaceholder('6 حروف على الأقل', password, registerScreen);
+    typeIntoPlaceholder('اكتبه تاني', password, registerScreen);
   } else {
     note('placeholders not found; typing by position instead');
     typeInto(0, 'عميل اختبار');
