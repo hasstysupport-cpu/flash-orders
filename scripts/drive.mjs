@@ -1002,6 +1002,8 @@ function screensPass() {
   launchFresh();
   signIn(SELLER_PHONE, SELLER_PASSWORD, 'screens-seller');
   sleep(6000);
+  deepLink('seller', 'sc-seller');
+  sleep(5000);
   shot('sc-seller');
 }
 
