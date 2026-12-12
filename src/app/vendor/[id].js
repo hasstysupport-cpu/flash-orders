@@ -57,6 +57,7 @@ export default function VendorScreen() {
   const [savedItems, setSavedItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [closedTap, setClosedTap] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -101,6 +102,12 @@ export default function VendorScreen() {
   };
 
   const add = (item) => {
+    // A shut shop takes no orders: the database refuses the insert, so letting
+    // the tap fill a cart would only end in a refusal at the last step.
+    if (!shop.is_open) {
+      setClosedTap(true);
+      return;
+    }
     cart.add(
       { id: shop.id, name: shop.name, delivery_fee: shop.delivery_fee, min_order: shop.min_order },
       { listingId: item.id, title: item.title, price: item.price, image_url: item.image_url },
@@ -195,6 +202,17 @@ export default function VendorScreen() {
           </Txt>
         </View>
 
+        {!shop.is_open ? (
+          <View style={styles.closedNote}>
+            <Icon name="lock-closed-outline" size={14} color={COLORS.danger} />
+            <Txt size={12} color={COLORS.danger} style={{ flex: 1 }}>
+              {closedTap
+                ? 'المحل مقفول دلوقتي — مش بيستقبل طلبات. جرّب تاني لما يفتح.'
+                : 'المحل مقفول دلوقتي — الأصناف للعرض بس.'}
+            </Txt>
+          </View>
+        ) : null}
+
         {items.length === 0 ? <Empty title="مفيش حاجة معروضة لسه" hint="صاحب المحل لسه بيضيف" /> : null}
 
         <View style={{ paddingHorizontal: SPACE.lg, gap: SPACE.sm }}>
@@ -244,7 +262,12 @@ export default function VendorScreen() {
                       </Txt>
                     </>
                   ) : null}
-                  <Pressable onPress={() => add(item)} hitSlop={8} accessibilityLabel="أضف" style={styles.stepBtn}>
+                  <Pressable
+                    onPress={() => add(item)}
+                    hitSlop={8}
+                    accessibilityLabel="أضف"
+                    style={[styles.stepBtn, !shop.is_open && styles.stepBtnOff]}
+                  >
                     <Icon name="add" size={16} color={COLORS.bg} />
                   </Pressable>
                 </View>
@@ -326,6 +349,17 @@ const styles = StyleSheet.create({
   },
   itemImage: { width: 58, height: 58, borderRadius: RADIUS.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  stepBtnOff: { opacity: 0.4 },
+  closedNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    marginHorizontal: SPACE.lg,
+    marginTop: SPACE.sm,
+    padding: SPACE.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.dangerSoft,
+  },
   stepBtn: {
     width: 28,
     height: 28,

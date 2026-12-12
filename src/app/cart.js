@@ -30,6 +30,7 @@ export default function CartScreen() {
   const [savedAddress, setSavedAddress] = useState(null);
   const [areaId, setAreaId] = useState(null);
   const [minOrder, setMinOrder] = useState(0);
+  const [shopOpen, setShopOpen] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,6 +41,7 @@ export default function CartScreen() {
       const shop = detail?.provider;
       setAreaId(shop?.area_id ?? null);
       setMinOrder(Number(shop?.min_order ?? 0));
+      setShopOpen(shop?.is_open !== false);
     } catch {
       setAreaId(null);
     }
@@ -81,6 +83,10 @@ export default function CartScreen() {
     }
     if (!profile?.id) {
       setError('محتاجين تكون مسجّل دخول تاني علشان نبعت الطلب');
+      return;
+    }
+    if (!shopOpen) {
+      setError('المحل مقفول دلوقتي — مش بيستقبل طلبات');
       return;
     }
     if (!address.trim()) {

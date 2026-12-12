@@ -1005,36 +1005,58 @@ function screensPass() {
   shot('sc-seller');
 }
 
-// V-02, step 5: a customer tries to order from a shop that is shut. The case
-// asks whether the order is refused or simply goes through.
-function v02Pass() {
-  note('--- v02: ordering from a shop that is shut ---');
+// V-02, step 5: a shop that is shut must not take the order. The cart is filled
+// while the shop is open, the shop is then closed from the outside (the seller
+// pressing «اقفله», done here through the database), and the last button is
+// pressed. The same pass runs again with the shop open to show the order goes
+// through when the shop is open, so the refusal is the shop state and not a
+// broken button.
+function v02Pass({ expectOpen = false } = {}) {
+  note(`--- v02: ${expectOpen ? 'an open shop takes the order' : 'a shut shop refuses the order'} ---`);
   launchFresh();
   signIn(PROOF_PHONE, PROOF_PASSWORD, 'v02');
   sleep(4000);
   deepLink(`vendor/${QA_CLOSED_SHOP}`, 'v02-shop');
   sleep(4500);
   shot('v02-shop');
-  if (!tapText('أضف', { label: 'v02-add-first', optional: true })) note('v02: no add button on the shut shop');
+  const addOne = tapText('أضف', { label: 'v02-add-1', optional: true });
+  sleep(1500);
+  tapText('أضف', { label: 'v02-add-2', optional: true });
   sleep(2000);
+  note(`v02: added from the shop screen: ${addOne}`);
   shot('v02-added');
+
+  if (!expectOpen) {
+    note('v02: waiting for the shop to be shut from the outside');
+    let shut = false;
+    for (let i = 0; i < 15 && !shut; i += 1) {
+      deepLink(`vendor/${QA_CLOSED_SHOP}`, `v02-wait-${i}`);
+      sleep(6000);
+      shut = Boolean(target('مقفول'));
+    }
+    note(`v02: shop shut before the confirm: ${shut}`);
+  }
+
   deepLink('cart', 'v02-cart');
   sleep(4500);
   shot('v02-cart');
   if (target('أكّد الطلب')) {
     tapText('أكّد الطلب', { label: 'v02-confirm', optional: true });
-    sleep(6000);
-    shot('v02-after-confirm');
+    sleep(7000);
   } else {
     note('v02: no confirm button on the cart');
   }
-  note(`v02 screen after confirm: ${target('تم الطلب') ? 'order placed' : 'no order confirmation on screen'}`);
+  shot(expectOpen ? 'v02-placed' : 'v02-refused');
+  note(`v02: refusal on screen: ${target('المحل مقفول دلوقتي') ? 'yes' : 'no'}`);
+  note(`v02: order confirmation on screen: ${target('تم الطلب') ? 'yes' : 'no'}`);
 }
 
 try {
   installApk();
   if (process.env.STAGE === 'v02') {
     v02Pass();
+  } else if (process.env.STAGE === 'v02open') {
+    v02Pass({ expectOpen: true });
   } else if (process.env.STAGE === 'screens') {
     screensPass();
   } else if (process.env.STAGE === 'qa') {
