@@ -1057,20 +1057,13 @@ function v02Pass({ expectOpen = false } = {}) {
     sleep(4000);
   }
   shot('v02-cart-open');
-  // Fill the address and get the keyboard out of the way, so the only thing
-  // standing between the cart and the order is the shop's state.
-  if (typeInto(0, 'عنوان تجربة — مراجعة الجودة')) note('v02: address typed');
-  sleep(1000);
-  adb(['shell', 'input', 'keyevent', '66']);
-  sleep(1200);
-  adb(['shell', 'input', 'swipe', '360', '1200', '360', '700', '300']);
-  sleep(1500);
+  // The QA customer has a saved address, so the cart is ready to order without
+  // typing: the only thing between it and the order is the shop's state.
   shot('v02-cart');
-  if (target('أكّد الطلب')) {
-    tapText('أكّد الطلب', { label: 'v02-confirm', optional: true });
+  if (tapId('place-order', { optional: true, label: 'v02-confirm' })) {
     sleep(7000);
   } else {
-    note('v02: no confirm button on the cart');
+    note('v02: the confirm button was not on the cart');
   }
   shot(expectOpen ? 'v02-placed' : 'v02-refused');
   note(`v02: refusal on screen: ${target('المحل مقفول دلوقتي') ? 'yes' : 'no'}`);

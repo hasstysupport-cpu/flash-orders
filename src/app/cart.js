@@ -172,6 +172,15 @@ export default function CartScreen() {
         contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 190, gap: SPACE.md }}
         keyboardShouldPersistTaps="handled"
       >
+        {!shopOpen ? (
+          <View style={styles.closedNote}>
+            <Icon name="lock-closed-outline" size={14} color={COLORS.danger} />
+            <Txt size={12} color={COLORS.danger} style={{ flex: 1 }}>
+              المحل مقفول دلوقتي — مش بيستقبل طلبات. جرّب تاني لما يفتح.
+            </Txt>
+          </View>
+        ) : null}
+
         <View style={styles.card}>
           {cart.items.map((row, index) => (
             <View key={row.listingId}>
@@ -338,6 +347,14 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
     paddingHorizontal: SPACE.lg,
     paddingBottom: SPACE.md,
+  },
+  closedNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    padding: SPACE.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.dangerSoft,
   },
   card: {
     backgroundColor: COLORS.card,
