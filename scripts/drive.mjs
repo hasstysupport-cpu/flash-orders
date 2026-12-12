@@ -1159,6 +1159,11 @@ function accountPass() {
   if (!tapText('حسابي', { label: 'account-row', optional: true })) note('account: no «حسابي» row in the drawer');
   sleep(4000);
   shot('16-account');
+  // The notification titles were showing two raw English statuses; this is the
+  // re-shoot after the mapping was fixed in the database.
+  deepLink('notifications', 'notifications');
+  sleep(4500);
+  shot('15-notifications');
 }
 
 try {
