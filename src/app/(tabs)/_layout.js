@@ -84,8 +84,11 @@ function CustomerTabs() {
         options={{
           title: 'حسابي',
           // Reachable from the drawer, not from the bar: five tabs at his width
-          // squeeze the labels.
-          href: null,
+          // squeeze the labels. It has to stay a real route — `href: null` also
+          // takes it out of the router, and the drawer's «الحساب» row then
+          // closes the drawer and goes nowhere. Hiding only the button keeps the
+          // route alive.
+          tabBarButton: () => null,
           tabBarIcon: ({ color, focused }) => (
             <Icon name={focused ? 'person' : 'person-outline'} size={23} color={color} />
           ),
