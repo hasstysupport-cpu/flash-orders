@@ -1026,10 +1026,10 @@ function v02Pass({ expectOpen = false } = {}) {
   note(`v02: added from the shop screen: ${addOne}`);
   shot('v02-added');
 
+  let shut = false;
   if (!expectOpen) {
     note('v02: waiting for the shop to be shut from the outside');
-    let shut = false;
-    for (let i = 0; i < 15 && !shut; i += 1) {
+    for (let i = 0; i < 40 && !shut; i += 1) {
       deepLink(`vendor/${QA_CLOSED_SHOP}`, `v02-wait-${i}`);
       sleep(6000);
       shut = Boolean(target('مقفول'));
@@ -1037,6 +1037,13 @@ function v02Pass({ expectOpen = false } = {}) {
     note(`v02: shop shut before the confirm: ${shut}`);
   }
 
+  if (!expectOpen && !shut) {
+    note('v02: the shop was never shut during the window — the cart is left alone so no order is placed');
+    deepLink('cart', 'v02-cart');
+    sleep(4500);
+    shot('v02-cart');
+    return;
+  }
   deepLink('cart', 'v02-cart');
   sleep(4500);
   shot('v02-cart');
