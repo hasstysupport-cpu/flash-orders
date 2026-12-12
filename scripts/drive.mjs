@@ -1179,7 +1179,10 @@ function fixPass() {
   sleep(4500);
   if (!tapId('open-drawer', { optional: true, label: 'drawer' })) note('fix: no drawer button');
   sleep(1800);
-  if (!tapText('الحساب', { label: 'account-row', optional: true })) note('fix: no «الحساب» row in the drawer');
+  if (!tapId('drawer-account', { optional: true, label: 'drawer-account' })) {
+    note('fix: the drawer row for the account screen was not tappable by id');
+    tapText('الحساب', { label: 'account-row', optional: true });
+  }
   sleep(4000);
   shot('16-account');
   deepLink(`conversation/${QA_OPEN_SHOP}`, 'chat');

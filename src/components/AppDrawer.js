@@ -58,7 +58,7 @@ export default function AppDrawer({ open, onClose, items: givenItems }) {
           <View style={styles.rule} />
 
           {items.map((item) => (
-            <Pressable key={item.path} onPress={() => go(item.path)} style={styles.item}>
+            <Pressable testID={`drawer-${item.path.replace('/', '')}`} key={item.path} onPress={() => go(item.path)} style={styles.item}>
               <Icon name={item.icon} size={18} color={COLORS.orange} />
               <Txt size={14} weight="semi" style={{ flex: 1 }}>
                 {item.label}

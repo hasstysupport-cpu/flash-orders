@@ -390,19 +390,19 @@ export default function SellerDashboard() {
         <View style={styles.linksRow}>
           <Pressable onPress={() => router.push('/seller/orders')} testID="seller-orders" style={styles.linkCard}>
             <Icon name="receipt-outline" size={16} color={COLORS.orange} />
-            <Txt size={12} weight="semi">
+            <Txt size={12} weight="semi" numberOfLines={1} style={{ flexShrink: 1 }}>
               كل الطلبات
             </Txt>
           </Pressable>
           <Pressable onPress={() => router.push('/seller/customers')} testID="seller-customers" style={styles.linkCard}>
             <Icon name="people-outline" size={16} color={COLORS.orange} />
-            <Txt size={12} weight="semi">
+            <Txt size={12} weight="semi" numberOfLines={1} style={{ flexShrink: 1 }}>
               عملاء المحل
             </Txt>
           </Pressable>
           <Pressable onPress={() => router.push('/seller/settings')} testID="seller-settings" style={styles.linkCard}>
             <Icon name="settings-outline" size={16} color={COLORS.orange} />
-            <Txt size={12} weight="semi">
+            <Txt size={12} weight="semi" numberOfLines={1} style={{ flexShrink: 1 }}>
               إعدادات المحل
             </Txt>
           </Pressable>
@@ -732,7 +732,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.md,
     paddingVertical: SPACE.md,
   },
-  linksRow: { flexDirection: 'row', gap: SPACE.sm },
+  // Four cards in one row were narrower than their own labels at 360dp, so
+  // «إعدادات المحل» ran into «عملاء المحل». Two per row, wrapping.
+  linksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
   reportCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -745,7 +747,8 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.md,
   },
   linkCard: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
