@@ -71,7 +71,9 @@
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "@maplibre/maplibre-react-native",
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": false

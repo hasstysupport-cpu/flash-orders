@@ -8,10 +8,13 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "doctor": "expo-doctor",
-    "bundle": "expo export --platform android --output-dir dist"
+    "bundle": "expo export --platform android --output-dir dist",
+    "seed:places": "node scripts/seed-places.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
+    "@maplibre/maplibre-react-native": "^11.5.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.120.0",
     "expo": "~58.1.2",
@@ -28,6 +31,7 @@
     "expo-router": "~58.0.35",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
+    "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "lucide-react-native": "^1.90.0",
@@ -40,5 +44,9 @@
     "react-native-url-polyfill": "^3.0.0",
     "react-native-view-shot": "6.1.1",
     "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
   }
 }

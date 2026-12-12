@@ -13,6 +13,7 @@ import {
   Bell,
   Bike,
   Briefcase,
+  Bus,
   Building2,
   Calculator,
   Camera,
@@ -41,6 +42,7 @@ import {
   Map,
   MapPin,
   Menu,
+  Moon,
   Navigation,
   Package,
   Pencil,
@@ -57,9 +59,11 @@ import {
   ShoppingCart,
   Snowflake,
   Star,
+  Stethoscope,
   Store,
   Tag,
   Trash2,
+  Trees,
   TriangleAlert,
   User,
   UserMinus,
@@ -104,6 +108,12 @@ const MAP = {
   'cafe-outline': UtensilsCrossed,
 
   'construct-outline': Wrench,
+
+  // فئات أماكن فوه: لكل فئة رمز من نفس عائلة Lucide، زي باقي التطبيق.
+  'medkit-outline': Stethoscope,
+  'moon-outline': Moon,
+  'bus-outline': Bus,
+  'leaf-outline': Trees,
 
   // Favourites and the drawer
   heart: Heart,

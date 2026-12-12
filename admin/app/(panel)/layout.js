@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/auth';
 const LINKS = [
   { href: '/dashboard', label: 'الرئيسية' },
   { href: '/map', label: 'الخريطة' },
+  { href: '/places', label: 'أماكن فوه' },
   { href: '/providers', label: 'المتاجر والحرفيين' },
   { href: '/orders', label: 'الطلبات' },
   { href: '/couriers', label: 'الطيارين' },
