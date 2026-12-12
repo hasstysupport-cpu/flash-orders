@@ -11,6 +11,17 @@ export const dynamic = 'force-dynamic';
 
 const VEHICLES = { car: 'عربية', tuktuk: 'توك توك' };
 
+// A complete application carries all four. Three of them are the documents he
+// named for verification (selfie, ID card, vehicle papers); the vehicle photo is
+// the one the customer is allowed to see. The panel says which are missing
+// instead of implying a half-submitted application is complete.
+const REQUIRED = [
+  { key: 'selfie', label: 'الصورة الشخصية' },
+  { key: 'id_card', label: 'بطاقة الرقم القومي' },
+  { key: 'papers', label: 'أوراق المركبة' },
+  { key: 'vehicle', label: 'صورة المركبة' },
+];
+
 function Photo({ item }) {
   return (
     <figure className="overflow-hidden rounded-lg border border-line bg-raised">
@@ -40,6 +51,7 @@ export default async function DriverReviewPage({ params }) {
 
   const { provider, idNumber, submittedAt, documents, customerPhotos } = application;
   const uploaded = documents.filter((item) => item.url).length;
+  const missing = REQUIRED.filter((item) => !documents.find((doc) => doc.key === item.key)?.url);
   const decided = provider.status === 'approved' || provider.status === 'rejected';
 
   return (
@@ -94,6 +106,15 @@ export default async function DriverReviewPage({ params }) {
           <p className="text-sm font-semibold">المستندات اللي بعتها</p>
           <p className="text-[11px] text-muted">{uploaded} من 4 مرفوعين</p>
         </div>
+
+        {missing.length ? (
+          <p className="mb-2 rounded-lg bg-[var(--flash-warning-soft)] px-3 py-2 text-[11px] text-warning">
+            الطلب ناقص: {missing.map((item) => item.label).join('، ')}.
+            {missing.some((item) => item.key === 'papers')
+              ? ' التطبيق لسه بيبعت السيلفي والبطاقة وصورة المركبة، وأوراق المركبة مش بتتبعت منه دلوقتي.'
+              : ''}
+          </p>
+        ) : null}
 
         {uploaded === 0 ? (
           <p className="rounded-lg bg-raised px-3 py-3 text-[11px] text-muted">
