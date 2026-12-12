@@ -114,12 +114,28 @@ function shot(name) {
     .map((node) => node.text || node.desc)
     .filter(Boolean);
   writeFileSync(`${OUT}/${name}.txt`, `${texts.join('\n')}\n`);
+  if (!appInFront()) note(`the app is NOT in the foreground at ${name}`);
   log('captured', name, `${png.length} bytes, ${texts.length} text nodes`);
   return texts;
 }
 
 function alive() {
   return adb(['shell', 'pidof', PKG], { allowFail: true }).trim().length > 0;
+}
+
+// The app can be alive and still not be what the phone is showing: a BACK press
+// on the auth screens leaves the app and lands on the launcher, where every tap
+// and every uiautomator dump then misses. pidof cannot see that, so ask the
+// window manager which window has focus.
+function appInFront() {
+  const dump = adb(['shell', 'dumpsys', 'window'], { allowFail: true });
+  return new RegExp(`mCurrentFocus=.*${PKG.replace(/\./g, '\\.')}`).test(dump);
+}
+
+function bringAppBack(why) {
+  note(`app was not in the foreground (${why}); bringing it back`);
+  adb(['shell', 'am', 'start', '-n', `${PKG}/.MainActivity`], { allowFail: true });
+  sleep(4000);
 }
 
 function screenSignature() {
@@ -230,9 +246,18 @@ function keyboardShown() {
 }
 
 function hideKeyboard() {
+  // BACK is the only way to close the keyboard here, and on the auth screens BACK
+  // also leaves the screen: two of them in a row put the launcher in front and
+  // the walk carries on tapping nothing. So check the app is in front first, and
+  // check again after, and put it back if the press took it away.
+  if (!appInFront()) {
+    bringAppBack('before hiding the keyboard');
+    return;
+  }
   if (!keyboardShown()) return;
   adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
   sleep(700);
+  if (!appInFront()) bringAppBack('after the BACK that hides the keyboard');
 }
 
 function waitForText(substring, timeoutMs = 15000) {
