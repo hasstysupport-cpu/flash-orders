@@ -41,7 +41,7 @@ export default function OrderScreen() {
 
   useEffect(() => {
     let alive = true;
-    getOrderEta(orderId)
+    getOrderEta(id)
       .then((value) => {
         if (alive) setEta(value);
       })
@@ -49,7 +49,7 @@ export default function OrderScreen() {
     return () => {
       alive = false;
     };
-  }, [orderId]);
+  }, [id]);
 
   const load = useCallback(async () => {
     try {
