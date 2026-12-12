@@ -1046,6 +1046,12 @@ function v02Pass({ expectOpen = false } = {}) {
   }
   deepLink('cart', 'v02-cart');
   sleep(4500);
+  // Fill the address and scroll to the button, so the only thing standing
+  // between the cart and the order is the shop's state.
+  if (typeInto(0, 'عنوان تجربة — مراجعة الجودة')) note('v02: address typed');
+  sleep(1200);
+  adb(['shell', 'input', 'swipe', '360', '1200', '360', '700', '300']);
+  sleep(1500);
   shot('v02-cart');
   if (target('أكّد الطلب')) {
     tapText('أكّد الطلب', { label: 'v02-confirm', optional: true });
