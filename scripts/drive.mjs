@@ -1046,15 +1046,13 @@ function v02Pass({ expectOpen = false } = {}) {
     shot('v02-cart');
     return;
   }
-  // Through the app's own «كمّل الطلب» bar: the same road a customer takes,
-  // and it keeps working after the shop is shut because the cart is already full.
-  if (!tapText('كمّل الطلب', { label: 'v02-open-cart', optional: true })) {
-    note('v02: the cart bar was not there — falling back to the deep link');
-    deepLink('cart', 'v02-cart-fallback');
-  }
-  sleep(4500);
+  // Straight to the cart with the item already in it. The app's own
+  // «كمّل الطلب» bar does not navigate under automation, and the point of this
+  // pass is the refusal at the last step, not the walk to it.
+  deepLink('cart', 'v02-cart');
+  sleep(4000);
   if (!waitForText('السلة', 8000)) {
-    note('v02: the cart did not open from the bar — deep linking instead');
+    note('v02: the cart screen never appeared');
     deepLink('cart', 'v02-cart-again');
     sleep(4000);
   }
