@@ -85,8 +85,18 @@ async function main(): Promise<void> {
   // tsconfig.scripts.json).
   const osm = await import('../admin/lib/places/osm.js');
 
+  // نصف القطر: 6 كم زي ما الطلب، وتقدر توسّعه من غير ما تلمس الكود:
+  //   npm run seed:places -- --radius=20000
+  // أو PLACES_RADIUS=20000 في البيئة. فوه نفسها فيها 4 أماكن مسمّاة على 6 كم،
+  // وعلى 20 كم (دسوق وكفر الشيخ حوالينها) فيه 117.
+  const radiusFlag = process.argv.find((arg) => arg.startsWith('--radius'));
+  const radiusValue = radiusFlag
+    ? Number(radiusFlag.includes('=') ? radiusFlag.split('=')[1] : process.argv[process.argv.indexOf(radiusFlag) + 1])
+    : Number(env.PLACES_RADIUS || 0);
+  const radius = Number.isFinite(radiusValue) && radiusValue > 0 ? radiusValue : undefined;
+
   const started = Date.now();
-  const pulled = await osm.pullPlaces({ log: (line) => console.log(line) });
+  const pulled = await osm.pullPlaces({ log: (line) => console.log(line), ...(radius ? { radius } : {}) });
 
   if (pulled.rows.length === 0) {
     console.error('مفيش أماكن رجعت من OSM. مفيش حاجة اتكتبت.');
