@@ -13,7 +13,7 @@ import { isConfigured } from '../../lib/supabase';
 const LOGO = require('../../../assets/images/logo.png');
 
 const ROLES = [
-  { key: 'customer', label: 'عميل', hint: 'اطلب مشوار' },
+  { key: 'customer', label: 'عميل', hint: 'اطلب من المحلات' },
   { key: 'driver', label: 'طيار', hint: 'استلم طلبات' },
 ];
 
