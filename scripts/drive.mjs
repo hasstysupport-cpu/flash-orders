@@ -918,9 +918,32 @@ function proofPass() {
   if (!target('طلباتي')) note('proof: the orders list did not open');
 }
 
+// --- seller: the shop's own screens, including their new reports ------------
+// Signs in as the shop account and opens the dashboard, the orders list and the
+// reports screen by their own routes, so a screenshot is of the real screen and
+// not of a tap that may have missed.
+function sellerPass2() {
+  note('--- seller screens ---');
+  launchFresh();
+  signIn(SELLER_PHONE, SELLER_PASSWORD, 'seller2');
+  sleep(4000);
+  deepLink('seller', 'seller2');
+  sleep(4500);
+  shot('q1-seller-dashboard');
+  deepLink('seller/orders', 'seller2-orders');
+  sleep(4000);
+  shot('q2-seller-orders');
+  deepLink('seller/reports', 'seller2-reports');
+  sleep(6000);
+  shot('q3-seller-reports');
+  if (!target('تقارير')) note('the reports screen did not show its title');
+}
+
 try {
   installApk();
-  if (process.env.STAGE === 'proof') {
+  if (process.env.STAGE === 'seller') {
+    sellerPass2();
+  } else if (process.env.STAGE === 'proof') {
     proofPass();
   } else if (process.env.STAGE === '1') {
     stageOnePass();
