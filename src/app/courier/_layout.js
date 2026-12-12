@@ -68,10 +68,13 @@ function CourierTabs() {
             ),
           }}
         />
-        {/* Reachable from the drawer, not the bar. */}
-        <Tabs.Screen name="settings" options={{ href: null }} />
-        <Tabs.Screen name="join" options={{ href: null }} />
-        <Tabs.Screen name="offer/[orderId]" options={{ href: null }} />
+        {/* Reachable from the drawer or from the home card, not from the bar.
+            They have to stay real routes: `href: null` takes a screen out of the
+            router as well as off the bar, and then every push to it does
+            nothing — which is what happened to the courier registration. */}
+        <Tabs.Screen name="settings" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="join" options={{ tabBarButton: () => null }} />
+        <Tabs.Screen name="offer/[orderId]" options={{ tabBarButton: () => null }} />
       </Tabs>
 
       <AppDrawer
