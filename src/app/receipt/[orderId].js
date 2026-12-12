@@ -13,7 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
 import { Loading, Txt } from '../../components/ui';
-import { getOrder, getReceipt } from '../../lib/api';
+import { getOrder, getReceipt, saveReceiptPdf } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDateTime } from '../../lib/format';
 import { useEffect } from 'react';
@@ -25,6 +26,7 @@ function money(value) {
 export default function ReceiptScreen() {
   const { orderId } = useLocalSearchParams();
   const router = useRouter();
+  const { profile } = useAuth();
   const insets = useSafeAreaInsets();
   const shot = useRef(null);
 
@@ -79,20 +81,18 @@ export default function ReceiptScreen() {
     }
   };
 
-  const print = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const rows = items
-        .map(
-          (item) =>
-            `<tr><td>${item.qty} × ${item.title}</td><td style="text-align:left">${money(
-              Number(item.price) * item.qty,
-            )}</td></tr>`,
-        )
-        .join('');
-      await Print.printAsync({
-        html: `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />
+  // The document, built once: the printer and the stored PDF must be the same
+  // receipt, not two layouts that drift apart.
+  const receiptHtml = () => {
+    const rows = items
+      .map(
+        (item) =>
+          `<tr><td>${item.qty} × ${item.title}</td><td style="text-align:left">${money(
+            Number(item.price) * item.qty,
+          )}</td></tr>`,
+      )
+      .join('');
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />
           <style>
             body{font-family:sans-serif;padding:24px;color:#16161A}
             h1{font-size:20px;margin:0 0 4px}
@@ -109,14 +109,43 @@ export default function ReceiptScreen() {
           </table>
           <div class="total">الإجمالي كاش: ${money(total)}</div>
           <div class="muted">فلوس الطلب بتتقبض كاش من العميل، وفلاش مش بتمسكها.</div>
-        </body></html>`,
-      });
+        </body></html>`;
+  };
+
+  const print = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      await Print.printAsync({ html: receiptHtml() });
     } catch (caught) {
       setError(String(caught?.message || 'الطابعة ما فتحتش'));
     } finally {
       setBusy(false);
     }
   };
+
+  // The row is issued by the database when the order is confirmed; the file is
+  // this phone's job, once. Until now pdf_path was never written, so a receipt
+  // existed only while the screen was open.
+  useEffect(() => {
+    if (!receipt || receipt.pdf_path || !order || !profile?.id) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { uri } = await Print.printToFileAsync({ html: receiptHtml() });
+        const saved = await saveReceiptPdf({ userId: profile.id, orderId, uri });
+        if (!cancelled) {
+          setReceipt((current) => ({ ...(current || {}), pdf_path: saved.path, byte_size: saved.size }));
+        }
+      } catch (caught) {
+        if (!cancelled) setNote(`الفاتورة اتفتحت بس ما اتحفظتش كـ PDF: ${String(caught?.message || '')}`);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [receipt, order, profile?.id]);
 
   const saveImage = async () => {
     setError('');

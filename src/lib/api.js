@@ -1218,6 +1218,29 @@ export async function getReceipt(orderId) {
   );
 }
 
+// The receipt as a file. The phone prints the same document it shows, uploads it
+// to the private receipts bucket under the customer's own folder, and the row
+// keeps the path, so the receipt survives the screen and the panel can read it.
+export async function saveReceiptPdf({ userId, orderId, uri }) {
+  const response = await fetch(uri);
+  const bytes = await response.arrayBuffer();
+  const path = `${userId}/${orderId}.pdf`;
+
+  const { error } = await supabase.storage
+    .from('receipts')
+    .upload(path, bytes, { contentType: 'application/pdf', upsert: true });
+  if (error) throw new Error(error.message);
+
+  const { data, error: attachError } = await supabase.rpc('receipt_attach_pdf', {
+    p_order: orderId,
+    p_path: path,
+    p_size: bytes.byteLength,
+  });
+  if (attachError) throw new Error(attachError.message);
+
+  return { path, size: bytes.byteLength, number: data };
+}
+
 export async function reactToReview(reviewId, userId, reaction) {
   const existing = await run(
     supabase.from('review_reactions').select('id, reaction').eq('review_id', reviewId).eq('user_id', userId).maybeSingle(),
