@@ -1,36 +1,54 @@
-// التسجيل كطيار دليفري — a courier signs himself up, picks his vehicle, and
-// waits for the admin to approve him. Until then the board is empty, because the
-// policies only let an approved courier see unclaimed orders.
+// التسجيل كطيار دليفري — the same application the rides app takes from a driver,
+// because a person meets both apps and should not have to learn two forms: his
+// details, his vehicle and plate, his three pictures, the terms, then he waits.
+//
+// Until the panel approves him the dashboard stays shut: the board and the
+// deliveries both need status = 'approved', and the database refuses to let him
+// set that himself.
 
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import { Txt } from '../../components/ui';
-import { createProviderApplication, getAreas } from '../../lib/api';
+import { getAreas, submitCourierApplication } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 
-const VEHICLES = [
+// The four things a courier in this town actually drives.
+const VEHICLE_CHOICES = [
   { id: 'tuktuk', label: 'توك توك', icon: 'car-sport-outline' },
   { id: 'car', label: 'عربية', icon: 'car-outline' },
+  { id: 'motorcycle', label: 'موتوسيكل', icon: 'bicycle-outline' },
+  { id: 'bicycle', label: 'عجلة', icon: 'bicycle-outline' },
 ];
+
+const PHOTOS = [
+  { key: 'idCardUri', kind: 'id_card', label: 'بطاقتك', hint: 'وش البطاقة واضح، الأرقام تبان' },
+  { key: 'selfieUri', kind: 'selfie', label: 'صورة سيلفي', hint: 'وشك واضح، من غير شمس ورا' },
+  { key: 'vehicleUri', kind: 'vehicle', label: 'صورة العربية', hint: 'العربية والنمر بتاعتها في الصورة' },
+];
+
+const PHONE = /^01\d{9}$/;
 
 export default function CourierJoin() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [fullName, setFullName] = useState(profile?.full_name || '');
+  const [phone, setPhone] = useState(profile?.phone || '');
   const [vehicle, setVehicle] = useState('tuktuk');
+  const [plate, setPlate] = useState('');
+  const [photos, setPhotos] = useState({ idCardUri: null, selfieUri: null, vehicleUri: null });
   const [areas, setAreas] = useState([]);
   const [areaId, setAreaId] = useState(null);
+  const [terms, setTerms] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -46,52 +64,54 @@ export default function CourierJoin() {
     load();
   }, [load]);
 
-  const submit = async () => {
-    if (!user?.id || !name.trim() || sending) return;
-    setSending(true);
+  const pick = async (key) => {
     setError('');
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError('محتاجين إذن الصور علشان ترفع البطاقة وصورة العربية');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.6,
+    });
+    if (!result.canceled && result.assets?.[0]?.uri) {
+      setPhotos((current) => ({ ...current, [key]: result.assets[0].uri }));
+    }
+  };
+
+  const submit = async () => {
+    setError('');
+    if (!user?.id) return setError('لازم تسجل دخول الأول');
+    if (fullName.trim().length < 5) return setError('اكتب اسمك بالكامل زي البطاقة');
+    if (!PHONE.test(phone.trim())) return setError('رقم الموبايل لازم يبدأ ب 01 ويكون 11 رقم');
+    if (plate.trim().length < 3) return setError('اكتب نمرة العربية');
+    if (!photos.idCardUri) return setError('ارفع صورة بطاقتك');
+    if (!photos.selfieUri) return setError('ارفع صورة سيلفي');
+    if (!photos.vehicleUri) return setError('ارفع صورة العربية');
+    if (!terms) return setError('لازم توافق على الشروط');
+
+    setSending(true);
     try {
-      await createProviderApplication({
-        ownerId: user.id,
-        type: 'driver',
-        name: name.trim(),
-        bio: '',
-        phone: phone.trim() || null,
+      await submitCourierApplication({
+        userId: user.id,
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        vehicle,
+        plate: plate.trim(),
         areaId,
-        categoryId: null,
-        vehicleType: vehicle,
+        idCardUri: photos.idCardUri,
+        selfieUri: photos.selfieUri,
+        vehicleUri: photos.vehicleUri,
       });
       await refreshProfile?.();
-      setDone(true);
+      router.replace('/courier/account');
     } catch (caught) {
-      setError(caught.message);
+      setError(caught.message || 'مش عارفين نبعت الطلب دلوقتي، جرّب تاني');
     } finally {
       setSending(false);
     }
   };
-
-  if (done) {
-    return (
-      <View style={styles.root}>
-        <View style={[styles.doneBox, { paddingTop: insets.top + SPACE.xxl }]}>
-          <View style={styles.doneIcon}>
-            <Icon name="checkmark" size={28} color={COLORS.bg} />
-          </View>
-          <Txt size={19} weight="bold" align="center" style={{ marginTop: SPACE.lg }}>
-            تمام، طلبك وصل
-          </Txt>
-          <Txt size={13} color={COLORS.muted} align="center" style={{ marginTop: SPACE.sm, lineHeight: 21 }}>
-            أول ما الإدارة تعتمد حسابك، هتقدر تفتح لوحة الطيار وتستلم طلبات
-          </Txt>
-          <Pressable onPress={() => router.replace('/')} style={[styles.primary, { marginTop: SPACE.xl }]}>
-            <Txt size={14} weight="bold" color={COLORS.bg}>
-              رجوع للرئيسية
-            </Txt>
-          </Pressable>
-        </View>
-      </View>
-    );
-  }
 
   return (
     <View style={styles.root}>
@@ -104,92 +124,156 @@ export default function CourierJoin() {
             سجّل طيار دليفري
           </Txt>
           <Txt size={12} color={COLORS.muted}>
-            استلم طلبات المحلات في فوه
+            بنراجع بياناتك وصورك، وبعدها تستلم طلبات
           </Txt>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl, gap: SPACE.md }}>
+      <ScrollView
+        contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xxl + insets.bottom, gap: SPACE.md }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.card}>
-          <Txt size={13} weight="semi">
-            اسمك
+          <Txt size={13} weight="semi" style={{ marginBottom: SPACE.sm }}>
+            بياناتك
+          </Txt>
+          <Txt size={11} color={COLORS.muted}>
+            الاسم زي البطاقة
           </Txt>
           <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="الاسم اللي هيظهر للعميل"
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder="محمد أحمد علي"
             placeholderTextColor={COLORS.faint}
             style={styles.input}
             textAlign="right"
+            testID="courier-name"
           />
-        </View>
-
-        <View style={styles.card}>
-          <Txt size={13} weight="semi">
+          <Txt size={11} color={COLORS.muted} style={{ marginTop: SPACE.md }}>
             رقم الموبايل
           </Txt>
           <TextInput
             value={phone}
             onChangeText={setPhone}
             placeholder="01xxxxxxxxx"
-            keyboardType="phone-pad"
             placeholderTextColor={COLORS.faint}
+            keyboardType="phone-pad"
             style={styles.input}
             textAlign="right"
+            testID="courier-phone"
           />
         </View>
 
         <View style={styles.card}>
-          <Txt size={13} weight="semi">
-            بتروّح بإيه
+          <Txt size={13} weight="semi" style={{ marginBottom: SPACE.sm }}>
+            عربيتك
           </Txt>
-          <View style={styles.chips}>
-            {VEHICLES.map((item) => {
-              const active = item.id === vehicle;
+          <View style={styles.vehicles}>
+            {VEHICLE_CHOICES.map((choice) => {
+              const active = vehicle === choice.id;
               return (
                 <Pressable
-                  key={item.id}
-                  onPress={() => setVehicle(item.id)}
-                  style={[styles.chip, active && styles.chipActive]}
+                  key={choice.id}
+                  onPress={() => setVehicle(choice.id)}
+                  style={[styles.vehicle, active && styles.vehicleActive]}
+                  testID={`courier-vehicle-${choice.id}`}
                 >
-                  <Icon name={item.icon} size={15} color={active ? COLORS.bg : COLORS.orange} />
-                  <Txt size={12} weight="semi" color={active ? COLORS.bg : COLORS.ink}>
-                    {item.label}
+                  <Icon name={choice.icon} size={16} color={active ? COLORS.onAccent : COLORS.orange} />
+                  <Txt size={12} weight="semi" color={active ? COLORS.onAccent : COLORS.ink}>
+                    {choice.label}
                   </Txt>
                 </Pressable>
               );
             })}
           </View>
+          <Txt size={11} color={COLORS.muted} style={{ marginTop: SPACE.md }}>
+            نمرة العربية
+          </Txt>
+          <TextInput
+            value={plate}
+            onChangeText={setPlate}
+            placeholder="مثال: ٣٢٤٥ ر"
+            placeholderTextColor={COLORS.faint}
+            style={styles.input}
+            textAlign="right"
+            testID="courier-plate"
+          />
         </View>
 
         <View style={styles.card}>
-          <Txt size={13} weight="semi">
-            منطقة الشغل
+          <Txt size={13} weight="semi" style={{ marginBottom: SPACE.sm }}>
+            صورك
           </Txt>
-          <View style={styles.chips}>
-            {areas.slice(0, 8).map((area) => {
-              const active = area.id === areaId;
-              return (
-                <Pressable
-                  key={area.id}
-                  onPress={() => setAreaId(area.id)}
-                  style={[styles.chip, active && styles.chipActive]}
-                >
-                  <Txt size={12} weight="semi" color={active ? COLORS.bg : COLORS.ink}>
-                    {area.name}
+          {PHOTOS.map((photo) => {
+            const uri = photos[photo.key];
+            return (
+              <Pressable
+                key={photo.key}
+                onPress={() => pick(photo.key)}
+                style={styles.photoRow}
+                testID={`courier-pick-${photo.kind}`}
+              >
+                {uri ? (
+                  <Image source={{ uri }} style={styles.thumb} />
+                ) : (
+                  <View style={styles.thumbEmpty}>
+                    <Icon name="camera-outline" size={18} color={COLORS.orange} />
+                  </View>
+                )}
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Txt size={13} weight="semi">
+                    {photo.label}
                   </Txt>
-                </Pressable>
-              );
-            })}
-          </View>
+                  <Txt size={11} color={COLORS.muted} style={{ marginTop: 2 }} numberOfLines={2}>
+                    {uri ? 'اترفعت، اضغط لو عايز تغيرها' : photo.hint}
+                  </Txt>
+                </View>
+                <Icon
+                  name={uri ? 'checkmark-circle' : 'chevron-back'}
+                  size={16}
+                  color={uri ? COLORS.ok : COLORS.faint}
+                />
+              </Pressable>
+            );
+          })}
+          <Txt size={10.5} color={COLORS.faint} style={{ marginTop: SPACE.sm }}>
+            الصور بتتشوف من الإدارة بس، ومحدش بيشوفها غيرهم.
+          </Txt>
         </View>
 
-        <View style={styles.note}>
-          <Icon name="information-circle-outline" size={15} color={COLORS.muted} />
-          <Txt size={11} color={COLORS.muted} style={{ flex: 1, lineHeight: 18 }}>
-            إنت بتتفق مع العميل والمحل، وفلوس الطلب بتتقبض كاش. فلاش بتربط الطلب بالطيار بس.
+        {areas.length ? (
+          <View style={styles.card}>
+            <Txt size={13} weight="semi" style={{ marginBottom: SPACE.sm }}>
+              منطقة الشغل
+            </Txt>
+            <View style={styles.vehicles}>
+              {areas.slice(0, 8).map((area) => {
+                const active = area.id === areaId;
+                return (
+                  <Pressable
+                    key={area.id}
+                    onPress={() => setAreaId(area.id)}
+                    style={[styles.vehicle, active && styles.vehicleActive]}
+                  >
+                    <Txt size={12} weight="semi" color={active ? COLORS.onAccent : COLORS.ink}>
+                      {area.name}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        <Pressable onPress={() => setTerms((value) => !value)} style={styles.terms} testID="courier-terms">
+          <View style={[styles.check, terms && styles.checkOn]}>
+            {terms ? <Icon name="checkmark" size={13} color={COLORS.onAccent} /> : null}
+          </View>
+          <Txt size={12} color={COLORS.ink} style={{ flex: 1, lineHeight: 20 }}>
+            أوافق على شروط الاستخدام وسياسة الخصوصية، وإن فلاش منصة وسيطة بيني وبين العميل والمحل، وفلوس الطلب
+            بتتقبض كاش.
           </Txt>
-        </View>
+        </Pressable>
 
         {error ? (
           <Txt size={12} color={COLORS.danger} align="center">
@@ -197,14 +281,14 @@ export default function CourierJoin() {
           </Txt>
         ) : null}
 
-        <Pressable
-          onPress={submit}
-          disabled={sending || !name.trim()}
-          style={[styles.primary, (sending || !name.trim()) && { opacity: 0.5 }]}
-        >
-          <Txt size={15} weight="bold" color={COLORS.bg}>
-            {sending ? 'بنبعت...' : 'ابعت الطلب'}
-          </Txt>
+        <Pressable onPress={submit} disabled={sending} style={[styles.submit, sending && { opacity: 0.7 }]} testID="courier-submit">
+          {sending ? (
+            <ActivityIndicator color={COLORS.onAccent} />
+          ) : (
+            <Txt size={15} weight="bold" color={COLORS.onAccent}>
+              ابعت الطلب
+            </Txt>
+          )}
         </Pressable>
       </ScrollView>
     </View>
@@ -218,61 +302,73 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACE.md,
     paddingHorizontal: SPACE.lg,
-    paddingBottom: SPACE.md,
+    paddingBottom: SPACE.sm,
   },
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.line,
-    padding: SPACE.lg,
-    gap: SPACE.sm,
+    borderRadius: RADIUS.md,
+    padding: SPACE.md,
   },
   input: {
+    marginTop: 6,
     height: 46,
-    backgroundColor: COLORS.bg,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.line,
+    backgroundColor: COLORS.raised,
     color: COLORS.ink,
-    fontFamily: 'Rubik-Regular',
-    fontSize: 13,
     paddingHorizontal: SPACE.md,
+    fontFamily: 'Rubik-Regular',
+    fontSize: 14,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.xs },
-  chip: {
+  vehicles: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
+  vehicle: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: COLORS.bg,
+    paddingHorizontal: SPACE.md,
+    height: 38,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
     borderColor: COLORS.line,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: 8,
-  },
-  chipActive: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
-  note: {
-    flexDirection: 'row',
-    gap: SPACE.sm,
-    alignItems: 'flex-start',
     backgroundColor: COLORS.raised,
-    borderRadius: RADIUS.sm,
-    padding: SPACE.md,
   },
-  primary: {
-    backgroundColor: COLORS.orange,
-    borderRadius: RADIUS.md,
-    height: 54,
+  vehicleActive: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
+  photoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    paddingVertical: SPACE.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  thumb: { width: 44, height: 44, borderRadius: 10 },
+  thumbEmpty: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: COLORS.orangeSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneBox: { paddingHorizontal: SPACE.xl, alignItems: 'center' },
-  doneIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 999,
-    backgroundColor: COLORS.ok,
+  terms: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingHorizontal: SPACE.xs },
+  check: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  checkOn: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
+  submit: {
+    height: 52,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.orange,
     alignItems: 'center',
     justifyContent: 'center',
   },

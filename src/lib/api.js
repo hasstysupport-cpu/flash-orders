@@ -339,6 +339,117 @@ export function createProviderApplication({ ownerId, type, name, bio, phone, are
   );
 }
 
+// --- courier application ----------------------------------------------------
+// The same application the rides app takes from a driver: his details, his
+// vehicle and plate, and three pictures that go into the private identity
+// bucket. The row is written as pending and the panel moves it; the app never
+// sets its own status.
+
+async function uploadIdentityPhoto(userId, uri, kind) {
+  const response = await fetch(uri);
+  const buffer = await response.arrayBuffer();
+  const extension = (uri.split('.').pop() || 'jpg').split('?')[0].toLowerCase().slice(0, 4);
+  const path = `${userId}/driver/${kind}-${Date.now()}.${extension}`;
+  const { error } = await supabase.storage.from('identity').upload(path, buffer, {
+    contentType: extension === 'png' ? 'image/png' : 'image/jpeg',
+    upsert: false,
+  });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export async function submitCourierApplication({
+  userId,
+  fullName,
+  phone,
+  vehicle,
+  plate,
+  areaId,
+  idCardUri,
+  selfieUri,
+  vehicleUri,
+}) {
+  const now = new Date().toISOString();
+  const [idCardPath, selfiePath, vehiclePath] = await Promise.all([
+    uploadIdentityPhoto(userId, idCardUri, 'id-card'),
+    uploadIdentityPhoto(userId, selfieUri, 'selfie'),
+    uploadIdentityPhoto(userId, vehicleUri, 'vehicle'),
+  ]);
+
+  const existing = await run(
+    supabase
+      .from('providers')
+      .select('id')
+      .eq('owner_id', userId)
+      .eq('type', 'driver')
+      .maybeSingle(),
+  );
+
+  const row = {
+    owner_id: userId,
+    type: 'driver',
+    name: fullName,
+    full_name: fullName,
+    phone: phone || null,
+    vehicle_type: vehicle,
+    plate: plate || null,
+    area_id: areaId ?? null,
+    status: 'pending',
+    submitted_at: now,
+    terms_accepted_at: now,
+    is_open: false,
+  };
+
+  let providerId = existing?.id;
+  if (providerId) {
+    const { error } = await supabase.from('providers').update(row).eq('id', providerId);
+    if (error) throw new Error(error.message);
+  } else {
+    const data = await run(supabase.from('providers').insert(row).select('id').single());
+    providerId = data.id;
+  }
+
+  const { error: docsError } = await supabase.from('driver_documents').upsert(
+    [
+      { provider_id: providerId, kind: 'id_card', path: idCardPath, status: 'pending', reject_reason: null, uploaded_at: now },
+      { provider_id: providerId, kind: 'selfie', path: selfiePath, status: 'pending', reject_reason: null, uploaded_at: now },
+      { provider_id: providerId, kind: 'vehicle', path: vehiclePath, status: 'pending', reject_reason: null, uploaded_at: now },
+    ],
+    { onConflict: 'provider_id,kind' },
+  );
+  if (docsError) throw new Error(docsError.message);
+
+  return providerId;
+}
+
+export function getMyCourierDocuments(providerId) {
+  return run(
+    supabase
+      .from('driver_documents')
+      .select('id, kind, path, status, reject_reason, uploaded_at, reviewed_at')
+      .eq('provider_id', providerId),
+  );
+}
+
+// One picture replaced on its own; the account goes back into the queue and the
+// admin's old note is cleared.
+export async function reuploadCourierDocument({ userId, providerId, kind, uri }) {
+  const now = new Date().toISOString();
+  const path = await uploadIdentityPhoto(userId, uri, kind.replace('_', '-'));
+  const { error } = await supabase
+    .from('driver_documents')
+    .update({ path, status: 'pending', reject_reason: null, uploaded_at: now, reviewed_at: null })
+    .eq('provider_id', providerId)
+    .eq('kind', kind);
+  if (error) throw new Error(error.message);
+  const { error: providerError } = await supabase
+    .from('providers')
+    .update({ status: 'pending', reject_reason: null, submitted_at: now })
+    .eq('id', providerId);
+  if (providerError) throw new Error(providerError.message);
+  return true;
+}
+
 export function updateMyProvider(id, patch) {
   return run(supabase.from('providers').update(patch).eq('id', id).select().maybeSingle());
 }

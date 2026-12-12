@@ -2,6 +2,7 @@
 // approved yet, and the number he actually cares about — what he earned today,
 // with the deliveries behind it.
 
+import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
 import { Loading, Txt } from '../../components/ui';
-import { getCourierDelivered, getMyProvider } from '../../lib/api';
+import { getCourierDelivered, getMyCourierDocuments, getMyProvider, reuploadCourierDocument } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { COLORS, RADIUS, SPACE } from '../../lib/constants';
 import { formatDateTime } from '../../lib/format';
@@ -22,10 +23,21 @@ const VEHICLES = {
 };
 
 const STATUS = {
-  pending: { label: 'مستني موافقة فلاش', tone: COLORS.warn },
-  approved: { label: 'مفعّل', tone: COLORS.ok },
-  suspended: { label: 'موقوف', tone: COLORS.danger },
+  pending: {
+    label: 'طلبك تحت المراجعة',
+    hint: 'أول ما الإدارة تعتمده هتقدر تفتح لوحة الطيار وتستلم طلبات',
+    tone: COLORS.warn,
+  },
+  approved: { label: 'حسابك متفعّل', hint: 'تقدر تستلم طلبات دلوقتي', tone: COLORS.ok },
+  rejected: {
+    label: 'الطلب محتاج تعديل',
+    hint: 'شوف الصور اللي تحت، صلّح اللي مكتوب جنبها، وابعت تاني',
+    tone: COLORS.danger,
+  },
+  suspended: { label: 'موقوف', hint: 'كلم الدعم لو مش فاهم السبب', tone: COLORS.danger },
 };
+
+const DOC_LABEL = { id_card: 'بطاقتك', selfie: 'صورة سيلفي', vehicle: 'صورة العربية' };
 
 export default function CourierAccountScreen() {
   const insets = useSafeAreaInsets();
@@ -33,6 +45,8 @@ export default function CourierAccountScreen() {
   const { profile, signOut } = useAuth();
 
   const [courier, setCourier] = useState(null);
+  const [documents, setDocuments] = useState([]);
+  const [busyKind, setBusyKind] = useState(null);
   const [today, setToday] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -43,6 +57,8 @@ export default function CourierAccountScreen() {
       const provider = await getMyProvider(profile.id);
       setCourier(provider || null);
       if (provider) {
+        const docs = await getMyCourierDocuments(provider.id).catch(() => []);
+        setDocuments(docs || []);
         const since = new Date();
         since.setHours(0, 0, 0, 0);
         const rows = await getCourierDelivered(provider.id, since.toISOString());
@@ -60,6 +76,28 @@ export default function CourierAccountScreen() {
       load();
     }, [load]),
   );
+
+  const replacePhoto = async (kind) => {
+    setBusyKind(kind);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.6,
+      });
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+      await reuploadCourierDocument({
+        userId: profile.id,
+        providerId: courier.id,
+        kind,
+        uri: result.assets[0].uri,
+      });
+      await load();
+    } finally {
+      setBusyKind(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -123,12 +161,59 @@ export default function CourierAccountScreen() {
               {courier?.areas?.name || 'مش متسجلة'}
             </Txt>
           </View>
-          {courier?.status === 'pending' ? (
+          {state.hint ? (
             <Txt size={11} color={COLORS.muted} style={{ marginTop: SPACE.sm }}>
-              فلاش بتراجع بياناتك، وهتوصلك رسالة أول ما الحساب يتفعّل.
+              {state.hint}
+            </Txt>
+          ) : null}
+          {courier?.reject_reason ? (
+            <Txt size={11} color={COLORS.danger} style={{ marginTop: 4 }}>
+              {courier.reject_reason}
             </Txt>
           ) : null}
         </View>
+
+        {documents.length ? (
+          <View style={styles.card}>
+            <Txt size={12} color={COLORS.muted} style={{ marginBottom: SPACE.sm }}>
+              صورك
+            </Txt>
+            {documents.map((doc) => {
+              const rejected = doc.status === 'rejected';
+              const tone = rejected ? COLORS.danger : doc.status === 'approved' ? COLORS.ok : COLORS.warn;
+              const icon = rejected ? 'close-circle-outline' : doc.status === 'approved' ? 'checkmark-circle' : 'time-outline';
+              return (
+                <View key={doc.id} style={styles.docRow}>
+                  <Icon name={icon} size={16} color={tone} />
+                  <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                    <Txt size={12} weight="semi">
+                      {DOC_LABEL[doc.kind] || doc.kind}
+                    </Txt>
+                    <Txt size={11} color={tone} style={{ marginTop: 2 }} numberOfLines={2}>
+                      {rejected
+                        ? doc.reject_reason || 'الصورة مش واضحة، ارفعها تاني'
+                        : doc.status === 'approved'
+                          ? 'مقبولة'
+                          : 'تحت المراجعة'}
+                    </Txt>
+                  </View>
+                  {rejected || doc.status === 'pending' ? (
+                    <Pressable
+                      onPress={() => replacePhoto(doc.kind)}
+                      disabled={busyKind === doc.kind}
+                      style={styles.redo}
+                      testID={`redo-${doc.kind}`}
+                    >
+                      <Txt size={11} weight="semi" color={COLORS.orange}>
+                        {busyKind === doc.kind ? '...' : 'غيّرها'}
+                      </Txt>
+                    </Pressable>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
 
         <View style={styles.card}>
           <View style={styles.rowBetween}>
@@ -213,6 +298,21 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.orange,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  docRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingVertical: SPACE.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  redo: {
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line,
   },
   card: {
     backgroundColor: COLORS.card,
