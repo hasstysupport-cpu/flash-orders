@@ -13,8 +13,13 @@ export default function Button({
   icon,
   style,
 }) {
+  // One primary for the whole app: the amber the screens already use for every
+  // real action (add to cart, complete delivery, go online). It used to be the
+  // brand red here and amber everywhere else, so two primaries showed up minutes
+  // apart. The amber is the one the product actually acts with; the red stays
+  // for destructive things.
   const variants = {
-    primary: { bg: COLORS.accent, fg: '#FFFFFF', border: COLORS.accent },
+    primary: { bg: COLORS.orange, fg: COLORS.onAccent, border: COLORS.orange },
     secondary: { bg: COLORS.accentSoft, fg: COLORS.accent, border: COLORS.accentSoft },
     outline: { bg: 'transparent', fg: COLORS.ink, border: COLORS.line },
     danger: { bg: COLORS.dangerSoft, fg: COLORS.danger, border: COLORS.dangerSoft },
