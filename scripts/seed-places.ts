@@ -89,6 +89,17 @@ async function main(): Promise<void> {
   //   npm run seed:places -- --radius=20000
   // أو PLACES_RADIUS=20000 في البيئة. فوه نفسها فيها 4 أماكن مسمّاة على 6 كم،
   // وعلى 20 كم (دسوق وكفر الشيخ حوالينها) فيه 117.
+  // المدن: الافتراضي فوه ودسوق ومطوبس والمحمودية. --towns=fuwwah,desouk تسحب
+  // مجموعة منهم بس (مفيد لما السحب بيتقسم على أكتر من تشغيل).
+  const townsFlag = process.argv.find((arg) => arg.startsWith('--towns'));
+  const townsValue = townsFlag
+    ? String(townsFlag.includes('=') ? townsFlag.split('=')[1] : process.argv[process.argv.indexOf(townsFlag) + 1] || '')
+    : '';
+  const townKeys = townsValue
+    .split(',')
+    .map((key) => key.trim())
+    .filter(Boolean);
+
   const radiusFlag = process.argv.find((arg) => arg.startsWith('--radius'));
   const radiusValue = radiusFlag
     ? Number(radiusFlag.includes('=') ? radiusFlag.split('=')[1] : process.argv[process.argv.indexOf(radiusFlag) + 1])
@@ -96,7 +107,22 @@ async function main(): Promise<void> {
   const radius = Number.isFinite(radiusValue) && radiusValue > 0 ? radiusValue : undefined;
 
   const started = Date.now();
-  const pulled = await osm.pullPlaces({ log: (line) => console.log(line), ...(radius ? { radius } : {}) });
+
+  // نصف قطر واحد على فوه لو المستخدم طلبه؛ غير كده كل مدينة بنصف قطرها.
+  const towns = radius
+    ? [osm.TOWNS[0]].map((town: { key: string; name: string; query: string }) => ({ ...town, radius }))
+    : townKeys.length
+      ? osm.TOWNS.filter((town: { key: string }) => townKeys.includes(town.key))
+      : osm.TOWNS;
+
+  if (!towns.length) {
+    console.error(`مفيش مدينة بالاسم ده. المتاح: ${osm.TOWNS.map((town: { key: string }) => town.key).join(', ')}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(`بنسحب ${towns.length} مدينة: ${towns.map((town: { name: string; radius: number }) => `${town.name} (${town.radius / 1000} كم)`).join(' · ')}`);
+  const pulled = await osm.pullTowns({ log: (line: string) => console.log(line), towns });
 
   if (pulled.rows.length === 0) {
     console.error('مفيش أماكن رجعت من OSM. مفيش حاجة اتكتبت.');
@@ -119,11 +145,28 @@ async function main(): Promise<void> {
   if (error) console.warn(`مش عرفت أعدّ الأماكن: ${error.message}`);
 
   console.log('');
+  console.log('');
   console.log(`اتكتب ${written} مكان من ${pulled.rows.length} في ${Math.round((Date.now() - started) / 1000)} ثانية.`);
   if (typeof count === 'number') console.log(`إجمالي أماكن OSM في الجدول: ${count}`);
-  console.log(`المركز: ${pulled.center.lat}, ${pulled.center.lng} (${pulled.centerSource})`);
-  console.log('العدد لكل فئة:');
-  for (const [category, n] of Object.entries(pulled.perCategory).sort((a, b) => b[1] - a[1])) {
+
+  console.log('العدد لكل مدينة:');
+  for (const town of pulled.perTown) {
+    if (town.error) {
+      console.log(`  ${town.name}: فشل — ${town.error}`);
+      continue;
+    }
+    const parts = Object.entries(town.perCategory || {})
+      .sort((a, b) => Number(b[1]) - Number(a[1]))
+      .map(([key, n]) => `${osm.CATEGORY_LABEL[key] || key} ${n}`)
+      .join(' · ');
+    console.log(
+      `  ${town.name} (${town.radius / 1000} كم، ${Number(town.center?.lat).toFixed(4)}, ${Number(town.center?.lng).toFixed(4)} من ${town.centerSource}): ` +
+        `${town.added} جديد من ${town.found}${town.duplicates ? ` (${town.duplicates} مكرر مع مدينة تانية)` : ''} — ${parts}`,
+    );
+  }
+
+  console.log('العدد لكل فئة (المجموع):');
+  for (const [category, n] of Object.entries(pulled.perCategory).sort((a: [string, number], b: [string, number]) => b[1] - a[1])) {
     console.log(`  ${osm.CATEGORY_LABEL[category] || category} (${category}): ${n}`);
   }
   if (pulled.skipped.noName) console.log(`اتشال ${pulled.skipped.noName} عنصر من غير اسم.`);

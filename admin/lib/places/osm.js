@@ -15,6 +15,19 @@ export const FUWWAH_CENTER = { lat: 31.2049412, lng: 30.5487811 };
 export const NOMINATIM_QUERY = 'فوه، كفر الشيخ، مصر';
 export const RADIUS_METERS = 6000;
 
+// مراكز السحب: فوه ومعاها المدن اللي حوالينها اللي طلبها.
+//
+// نصف القطر لكل مدينة على قد المدينة، مش رقم واحد للكل: دسوق أكبر من فوه
+// وعندها شوارع ومحلات أكتر، ومطوبس والمحمودية أصغر. الأرقام دي بتغطي المدينة
+// نفسها من غير ما تبلع المدينة اللي جنبها؛ ولو حصل تداخل، الـ upsert على
+// (osm_type, osm_id) بيمنع التكرار.
+export const TOWNS = [
+  { key: 'fuwwah', name: 'فوه', query: 'فوه، كفر الشيخ، مصر', radius: 6000 },
+  { key: 'desouk', name: 'دسوق', query: 'دسوق، كفر الشيخ، مصر', radius: 8000 },
+  { key: 'motobas', name: 'مطوبس', query: 'مطوبس، كفر الشيخ، مصر', radius: 6000 },
+  { key: 'mahmoudia', name: 'المحمودية', query: 'المحمودية، البحيرة، مصر', radius: 6000 },
+];
+
 export const USER_AGENT =
   'FlashPlacesSeed/1.0 (+https://github.com/hasstysupport-cpu/flash-orders; places import for Fuwwah)';
 
@@ -265,15 +278,16 @@ export async function upsertPlaces(supabase, rows, { batch = 200, onProgress = (
 // الرحلة الكاملة: المركز، السحب، التحويل. الكتابة بره، علشان الكلام ده ينفع
 // يتنادى من السكريبت ومن اللوحة.
 /**
- * @param {{fetchImpl?: typeof fetch, log?: (line: string) => void, radius?: number}} [options]
- * @returns {Promise<{center: {lat: number, lng: number}, centerSource: string, endpoint: string, rows: any[], skipped: {noName: number, noPoint: number, noId: number}, perCategory: Record<string, number>}>}
+ * سحب الأماكن من مركز واحد.
+ * @param {{fetchImpl?: typeof fetch, log?: (line: string) => void, radius?: number, query?: string}} [options]
+ * @returns {Promise<{center: {lat: number, lng: number}, centerSource: string, endpoint: string, rows: any[], skipped: {noName: number, noPoint: number, noId: number}, perCategory: Record<string, number}>}
  */
-export async function pullPlaces({ fetchImpl = fetch, log = () => {}, radius = RADIUS_METERS } = {}) {
-  const { center, source, note } = await geocodeCenter({ fetchImpl });
+export async function pullPlaces({ fetchImpl = fetch, log = () => {}, radius = RADIUS_METERS, query = NOMINATIM_QUERY } = {}) {
+  const { center, source, note } = await geocodeCenter({ fetchImpl, query });
   log(`center: ${center.lat}, ${center.lng} (${source}${note ? ` — ${note}` : ''})`);
 
-  const query = buildOverpassQuery(center, radius);
-  const { elements, endpoint } = await fetchOverpass(query, { fetchImpl, log });
+  const overpassQuery = buildOverpassQuery(center, radius);
+  const { elements, endpoint } = await fetchOverpass(overpassQuery, { fetchImpl, log });
   log(`overpass: ${elements.length} elements from ${endpoint}`);
 
   const { rows, skipped } = toPlaceRows(elements);
@@ -283,4 +297,54 @@ export async function pullPlaces({ fetchImpl = fetch, log = () => {}, radius = R
   for (const row of rows) perCategory[row.category] = (perCategory[row.category] || 0) + 1;
 
   return { center, centerSource: source, endpoint, rows, skipped, perCategory };
+}
+
+// سحب عدة مدن في مرة واحدة. كل مدينة بتتسحب لوحدها بمركزها ونصف قطرها، واللي
+// بيتكرر بين مدينتين بيتشال هنا قبل الكتابة (نفس عنصر OSM ليه نفس osm_type و
+// osm_id، والـ upsert مش بيقبل نفس المفتاح مرتين في نفس الدفعة).
+/**
+ * @param {{fetchImpl?: typeof fetch, log?: (line: string) => void, towns?: any[]}} [options]
+ * @returns {Promise<{rows: any[], perTown: any[], skipped: {noName: number, noPoint: number, noId: number}, perCategory: Record<string, number>}>}
+ */
+export async function pullTowns({ fetchImpl = fetch, log = () => {}, towns = TOWNS } = {}) {
+  const seen = new Set();
+  const rows = [];
+  const perTown = [];
+  const skipped = { noName: 0, noPoint: 0, noId: 0 };
+  const perCategory = {};
+
+  for (const town of towns) {
+    try {
+      const pulled = await pullPlaces({ fetchImpl, log, radius: town.radius, query: town.query });
+      let added = 0;
+      for (const row of pulled.rows) {
+        const key = `${row.osm_type}/${row.osm_id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        rows.push(row);
+        perCategory[row.category] = (perCategory[row.category] || 0) + 1;
+        added += 1;
+      }
+      skipped.noName += pulled.skipped.noName;
+      skipped.noPoint += pulled.skipped.noPoint;
+      skipped.noId += pulled.skipped.noId;
+      perTown.push({
+        key: town.key,
+        name: town.name,
+        radius: town.radius,
+        center: pulled.center,
+        centerSource: pulled.centerSource,
+        found: pulled.rows.length,
+        added,
+        duplicates: pulled.rows.length - added,
+        perCategory: pulled.perCategory,
+      });
+      log(`${town.name}: ${added} new of ${pulled.rows.length} (radius ${town.radius} m)`);
+    } catch (error) {
+      log(`${town.name}: failed — ${String(error?.message || error)}`);
+      perTown.push({ key: town.key, name: town.name, radius: town.radius, error: String(error?.message || error) });
+    }
+  }
+
+  return { rows, perTown, skipped, perCategory };
 }
