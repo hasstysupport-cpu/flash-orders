@@ -334,7 +334,7 @@ export default function SellerDashboard() {
             ? plan.period === 'month'
               ? `${plan.name} — ${Number(plan.price)} ج كل شهر`
               : `${plan.name} — ${Number(plan.commission_pct)}% على كل طلب`
-            : `عمولة ${plans.find((row) => row.code === 'commission')?.commission_pct ?? 10}% على كل طلب`}
+            : `عمولة فلاش ${plans.find((row) => row.code === 'commission')?.commission_pct ?? 10}% على كل طلب`}
         </Txt>
 
         {changingPlan ? plans.map((row) => {
