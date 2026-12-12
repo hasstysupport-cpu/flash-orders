@@ -952,7 +952,9 @@ const QA_ORDERS = {
   confirmed: '2add0728-a7c1-4455-9d2d-16ea3da3e31c',
 };
 const QA_OPEN_SHOP = '6c3492cf-9651-4f62-91ac-881bf397dcca';
-const QA_CLOSED_SHOP = 'af4f3fcb-f53a-484e-966a-af4419979bcb';
+// A shop created for the case: approved and verified so a customer can reach it,
+// shut so the screen has to render the closed state. Named «محل تجربة (test)».
+const QA_CLOSED_SHOP = '7e57c0de-0000-4000-8000-0000000000a1';
 
 function qaPass() {
   note('--- qa: one screen per known state ---');
