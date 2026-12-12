@@ -330,11 +330,9 @@ export default function SellerDashboard() {
         {/* The plan line gets its own row: inside the header row it ran past both
             edges at this width and «الخطة» was clipped. */}
         <Txt size={12} weight="semi" color={COLORS.orange} style={{ marginTop: 4 }}>
-          {plan
-            ? plan.period === 'month'
-              ? `${plan.name} — ${Number(plan.price)} ج كل شهر`
-              : `${plan.name} — ${Number(plan.commission_pct)}% على كل طلب`
-            : `عمولة فلاش ${plans.find((row) => row.code === 'commission')?.commission_pct ?? 10}% على كل طلب`}
+          {plan && plan.period === 'month'
+            ? `${plan.name} — ${Number(plan.price)} ج كل شهر`
+            : `عمولة فلاش ${plan?.commission_pct ?? plans.find((row) => row.code === 'commission')?.commission_pct ?? 10}% على كل طلب`}
         </Txt>
 
         {changingPlan ? plans.map((row) => {
