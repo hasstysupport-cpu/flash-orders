@@ -141,7 +141,7 @@ export default function RegisterScreen() {
           {asDriver ? 'حساب طيار جديد' : 'حساب جديد'}
         </Txt>
         <Txt size={14} color={COLORS.muted} style={{ marginTop: SPACE.xs, marginBottom: SPACE.xl }}>
-          {asDriver ? 'سجّل وابعت طلب التفعيل، وبعدها تستقبل المشاوير' : 'رقمك هو حسابك، والإيميل للاسترجاع بس'}
+          {asDriver ? 'سجّل وابعت طلب التفعيل، وبعدها تستقبل الطلبات' : 'رقمك هو حسابك، والإيميل للاسترجاع بس'}
         </Txt>
 
         <View onLayout={remember('fullName')}>

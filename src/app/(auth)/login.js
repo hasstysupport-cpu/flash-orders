@@ -14,7 +14,7 @@ const LOGO = require('../../../assets/images/logo.png');
 
 const ROLES = [
   { key: 'customer', label: 'عميل', hint: 'اطلب مشوار' },
-  { key: 'driver', label: 'طيار', hint: 'استلم مشاوير' },
+  { key: 'driver', label: 'طيار', hint: 'استلم طلبات' },
 ];
 
 export default function LoginScreen() {
