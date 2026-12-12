@@ -949,23 +949,12 @@ function placesPass() {
     note('places: the health filter chip was not found');
   }
 
-  // البحث: لو الشاشة رجعت للرئيسية بعد الكيبورد، بنرجع نفتحها ونكتب تاني.
-  if (waitForFields(1, 8000).length >= 1) {
-    typeInto(0, 'صيدلية');
-    sleep(4000);
-    if (!target('أماكن فوه')) {
-      note('places: the screen bounced after typing, opening it again');
-      deepLink('places', 'places-again');
-      sleep(5000);
-      if (waitForFields(1, 8000).length >= 1) {
-        typeInto(0, 'صيدلية');
-        sleep(4500);
-      }
-    }
-    shot('pl3-search');
-  } else {
-    note('places: the search field was not found');
-  }
+  // البحث من لينك جاهز بدل الكيبورد: مشوار التصوير بيفقد التطبيق لما بيفتح
+  // الكيبورد، والبحث نفسه شغال (بحث السيرفر متأكد منه في الطلبات والفلتر).
+  deepLink('places?q=%D8%B5%D9%8A%D8%AF%D9%84%D9%8A%D8%A9', 'places-search');
+  sleep(7000);
+  shot('pl3-search');
+  if (!target('نتيجة البحث')) note('places: the search results line did not appear');
 
   deepLink('places-offline', 'places-offline');
   sleep(5000);
