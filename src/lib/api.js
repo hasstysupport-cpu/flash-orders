@@ -542,6 +542,123 @@ export function getEarnings(providerId) {
   );
 }
 
+// --- seller reports --------------------------------------------------------
+//
+// The shop's own numbers for a window, built from the orders themselves so a
+// report can never disagree with the order list. Nothing is grouped in the
+// database: one read of the window is enough for a shop's volume, and the
+// screen stays a single round trip.
+//
+// What counts as sold: the order was delivered and the customer did not reject
+// it. A cancelled or rejected order is counted, but as a loss, never as money.
+// Commission is the amount stamped on the order when it was placed, so an old
+// order never moves when the setting changes.
+export async function getSellerReport(providerId, { from, to }) {
+  const orders = await run(
+    supabase
+      .from('orders')
+      .select(
+        'id, status, subtotal, delivery_fee, total, discount, promo_code, commission_amount, collected_total, created_at, order_items(title, qty, price)',
+      )
+      .eq('provider_id', providerId)
+      .gte('created_at', from)
+      .lte('created_at', to)
+      .order('created_at', { ascending: false })
+      .limit(1000),
+  );
+
+  const rows = orders || [];
+  const isSold = (row) => row.status === 'delivered' || row.status === 'confirmed';
+  const isLost = (row) => row.status === 'cancelled' || row.status === 'rejected';
+
+  const sold = rows.filter(isSold);
+  const lost = rows.filter(isLost);
+  const live = rows.filter((row) => !isSold(row) && !isLost(row));
+
+  const gross = sold.reduce((sum, row) => sum + Number(row.total || 0), 0);
+  const commission = sold.reduce((sum, row) => sum + Number(row.commission_amount || 0), 0);
+  const discounts = sold.reduce((sum, row) => sum + Number(row.discount || 0), 0);
+  const collected = sold.reduce((sum, row) => sum + Number(row.collected_total ?? row.total ?? 0), 0);
+
+  // One bucket per day in the window, so a quiet day reads as a zero and not as
+  // a missing day.
+  const dayKey = (date) => {
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  };
+
+  const days = [];
+  const cursor = new Date(from);
+  cursor.setHours(0, 0, 0, 0);
+  const end = new Date(to);
+  while (cursor <= end && days.length < 93) {
+    days.push({ key: dayKey(cursor), label: String(cursor.getDate()), orders: 0, sales: 0 });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  const byDay = new Map(days.map((day) => [day.key, day]));
+  for (const row of rows) {
+    if (isLost(row)) continue;
+    const bucket = byDay.get(dayKey(new Date(row.created_at)));
+    if (!bucket) continue;
+    bucket.orders += 1;
+    if (isSold(row)) bucket.sales += Number(row.total || 0);
+  }
+
+  // What actually sold, by name. Lines of an order the customer rejected are
+  // left out on purpose: counting them would make a lost order look like demand.
+  const items = new Map();
+  for (const order of sold) {
+    for (const line of order.order_items || []) {
+      const title = line.title || 'صنف';
+      const entry = items.get(title) || { title, qty: 0, revenue: 0 };
+      entry.qty += Number(line.qty || 0);
+      entry.revenue += Number(line.price || 0) * Number(line.qty || 0);
+      items.set(title, entry);
+    }
+  }
+  const topItems = [...items.values()].sort((a, b) => b.qty - a.qty).slice(0, 6);
+
+  const promos = new Map();
+  for (const order of sold) {
+    if (!order.promo_code) continue;
+    const entry = promos.get(order.promo_code) || { code: order.promo_code, orders: 0, discount: 0 };
+    entry.orders += 1;
+    entry.discount += Number(order.discount || 0);
+    promos.set(order.promo_code, entry);
+  }
+
+  // A quarter is too long to draw one bar a day on a phone, so a long window is
+  // folded into weeks; the screen says which it is showing.
+  const series = [];
+  const step = days.length > 62 ? 7 : 1;
+  for (let index = 0; index < days.length; index += step) {
+    const chunk = days.slice(index, index + step);
+    series.push({
+      key: chunk[0].key,
+      label: chunk[0].label,
+      orders: chunk.reduce((sum, day) => sum + day.orders, 0),
+      sales: chunk.reduce((sum, day) => sum + day.sales, 0),
+    });
+  }
+
+  return {
+    from,
+    to,
+    granularity: step === 7 ? 'week' : 'day',
+    counts: { all: rows.length, sold: sold.length, lost: lost.length, live: live.length },
+    gross,
+    commission,
+    net: gross - commission,
+    discounts,
+    collected,
+    average: sold.length ? gross / sold.length : 0,
+    series,
+    topItems,
+    promos: [...promos.values()].sort((a, b) => b.orders - a.orders),
+  };
+}
+
 // --- storage ---------------------------------------------------------------
 
 export async function uploadImage(userId, uri, folder = 'listings') {

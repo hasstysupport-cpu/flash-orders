@@ -511,3 +511,82 @@ export async function listOrdersFiltered({ status, shop, number } = {}) {
   if (!shop) return rows;
   return rows.filter((row) => (row.providers?.name || '').includes(shop));
 }
+
+// --- audit log -------------------------------------------------------------
+// One row per thing an admin did, newest first. The table was created by hand in
+// the live project before this page existed, so the read asks for `*` and the
+// page only renders the columns it can rely on (time, who, action, note). An
+// extra column nobody has written yet cannot break the screen.
+
+export async function listAuditLog({ action = '', search = '', limit = 200 } = {}) {
+  const supabase = createAdminClient();
+
+  let query = supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(limit);
+  if (action) query = query.eq('action', action);
+
+  const rows = await read(query);
+
+  // The actor is a profiles row, fetched separately rather than through an
+  // embedded join: the foreign key's name in the live table is not something
+  // this repo ever wrote down.
+  const ids = [...new Set(rows.map((row) => row.actor_id).filter(Boolean))];
+  const actors = ids.length
+    ? await read(supabase.from('profiles').select('id, full_name, phone').in('id', ids))
+    : [];
+  const byId = new Map(actors.map((row) => [row.id, row]));
+
+  // The search runs over the page already fetched, not the whole table: this is
+  // a list of recent actions, and the page says so under the filter.
+  const needle = search.trim().toLowerCase();
+  const visible = needle
+    ? rows.filter((row) =>
+        [row.action, row.note, byId.get(row.actor_id)?.full_name, byId.get(row.actor_id)?.phone]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(needle)),
+      )
+    : rows;
+
+  return { rows: visible, actors: byId, total: rows.length };
+}
+
+// The actions that actually appear in the log, so the filter offers what exists
+// instead of a list this file guessed.
+export async function listAuditActions() {
+  const supabase = createAdminClient();
+  const rows = await read(
+    supabase.from('admin_audit').select('action').order('created_at', { ascending: false }).limit(500),
+  );
+  return [...new Set(rows.map((row) => row.action).filter(Boolean))].sort();
+}
+
+// --- promo codes -----------------------------------------------------------
+// The codes the panel issues. The app reads the same table with the anon key and
+// row level security (live codes only); here the service role sees everything,
+// including the dead ones, because that is what an admin manages.
+
+export async function listPromoCodes() {
+  const supabase = createAdminClient();
+  return read(
+    supabase
+      .from('promo_codes')
+      .select(
+        'id, code, kind, value, min_order, max_uses, uses, provider_id, starts_at, ends_at, active, note, created_at, providers(name)',
+      )
+      .order('created_at', { ascending: false })
+      .limit(200),
+  );
+}
+
+// A code belongs to one shop or to the whole platform. The list is every shop
+// that can take orders, so nobody issues a code for a driver row.
+export async function listPromoCodeShops() {
+  const supabase = createAdminClient();
+  return read(
+    supabase
+      .from('providers')
+      .select('id, name, type, status')
+      .neq('type', 'driver')
+      .order('name')
+      .limit(500),
+  );
+}

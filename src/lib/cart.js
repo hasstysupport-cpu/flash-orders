@@ -81,7 +81,15 @@ export function CartProvider({ children }) {
     const subtotal = cart.items.reduce((sum, row) => sum + Number(row.price) * row.qty, 0);
     const count = cart.items.reduce((sum, row) => sum + row.qty, 0);
     const deliveryFee = Number(cart.shop?.delivery_fee ?? 0);
-    const discount = Math.min(Number(cart.promo?.discount ?? 0), subtotal);
+    // A percentage code is recalculated against the cart as it stands, not
+    // against the subtotal it was checked at: adding a line must not quietly
+    // shrink the saving the customer was shown.
+    const rawDiscount = cart.promo
+      ? cart.promo.kind === 'percent'
+        ? Math.round((subtotal * Number(cart.promo.value || 0)) / 100)
+        : Number(cart.promo.value ?? cart.promo.discount ?? 0)
+      : 0;
+    const discount = Math.min(Math.max(0, rawDiscount), subtotal);
     return {
       shop: cart.shop,
       items: cart.items,

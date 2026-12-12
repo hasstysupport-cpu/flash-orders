@@ -103,3 +103,31 @@ export function screenLabel(route) {
   if (route.startsWith('/review')) return 'التقييم';
   return route;
 }
+
+// The audit log stores a short machine code per action. The page shows the
+// Arabic; a code nobody has named yet is shown as it is, because a log that
+// hides a line it does not recognise is worse than an ugly one.
+export const AUDIT_ACTION = {
+  provider_location_set: 'ظبط مكان محل',
+  password_reset_issued: 'أصدر كود استرجاع باسورد',
+  password_reset_used: 'اتستخدم كود استرجاع',
+  promo_code_saved: 'حفظ كود خصم',
+  promo_code_toggled: 'قفل/فتح كود خصم',
+  promo_code_deleted: 'مسح كود خصم',
+};
+
+export function auditActionLabel(action) {
+  return AUDIT_ACTION[action] || action || '—';
+}
+
+// How a promo code takes its money off the order.
+export const PROMO_KIND = {
+  percent: 'نسبة %',
+  amount: 'مبلغ ثابت',
+};
+
+export function promoValueLabel(row) {
+  if (!row) return '—';
+  const value = Number(row.value || 0);
+  return row.kind === 'amount' ? money(value) : `${value}%`;
+}

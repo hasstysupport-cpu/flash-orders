@@ -441,3 +441,142 @@ export async function issuePasswordReset(_previous, formData) {
   revalidatePath('/users');
   return { code, error: null };
 }
+
+// --- promo codes -----------------------------------------------------------
+// The discount codes a customer types in the app. The code is normalised here
+// once, so the panel and the app cannot disagree about what "flash10 " means.
+// Every save, switch and delete is written to admin_audit, which is the table
+// the log page reads.
+
+function normalizeCode(raw) {
+  return String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '');
+}
+
+// A datetime-local value is the admin's own wall clock, so it is read as local
+// time and stored as an instant. Empty means no bound on that side.
+function toInstant(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+export async function savePromoCode(formData) {
+  // Same gate as the rest: a server action is its own endpoint, so the
+  // admin role is checked here and not left to the panel layout.
+  await requireAdmin();
+  const id = String(formData.get('id') || '');
+  const code = normalizeCode(formData.get('code'));
+  const kind = String(formData.get('kind') || 'percent');
+  const value = Number(formData.get('value') || 0);
+  const minOrder = Number(formData.get('min_order') || 0);
+  const maxUsesRaw = String(formData.get('max_uses') || '').trim();
+  const maxUses = maxUsesRaw === '' ? null : Number(maxUsesRaw);
+  const providerId = String(formData.get('provider_id') || '').trim() || null;
+  const startsAt = toInstant(formData.get('starts_at'));
+  const endsAt = toInstant(formData.get('ends_at'));
+
+  // The form checks the same things in the browser; this is the copy that counts.
+  if (!/^[A-Z0-9_-]{3,24}$/.test(code)) redirect('/promo-codes?error=code');
+  if (!['percent', 'amount'].includes(kind)) redirect('/promo-codes?error=kind');
+  if (!Number.isFinite(value) || value <= 0) redirect('/promo-codes?error=value');
+  if (kind === 'percent' && value > 100) redirect('/promo-codes?error=value');
+  if (!Number.isFinite(minOrder) || minOrder < 0) redirect('/promo-codes?error=min');
+  if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) redirect('/promo-codes?error=uses');
+  if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) redirect('/promo-codes?error=window');
+
+  const supabase = createAdminClient();
+  const session = await createClient();
+  const { data: signedIn } = await session.auth.getUser();
+
+  const payload = {
+    code,
+    kind,
+    value,
+    min_order: minOrder,
+    max_uses: maxUses,
+    provider_id: providerId,
+    starts_at: startsAt,
+    ends_at: endsAt,
+    active: formData.get('active') === 'on',
+    note: String(formData.get('note') || '').trim() || null,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = id
+    ? await supabase.from('promo_codes').update(payload).eq('id', id)
+    : await supabase.from('promo_codes').insert({ ...payload, created_by: signedIn?.user?.id || null });
+
+  // A second code with the same spelling is refused by the unique index. It is
+  // reported rather than swallowed, because a silent no-op looks like a saved
+  // code that then does not work.
+  if (error) {
+    const duplicate = String(error.message || '').includes('duplicate key');
+    redirect(`/promo-codes?error=${duplicate ? 'duplicate' : 'save'}`);
+  }
+
+  await supabase.from('admin_audit').insert({
+    actor_id: signedIn?.user?.id || null,
+    action: 'promo_code_saved',
+    note: `${code} — ${kind === 'percent' ? `${value}%` : `${value} ج`}${providerId ? '' : ' — كل المحلات'}`,
+  });
+
+  revalidatePath('/promo-codes');
+  revalidatePath('/audit');
+}
+
+export async function togglePromoCode(formData) {
+  // Same gate as the rest: a server action is its own endpoint, so the
+  // admin role is checked here and not left to the panel layout.
+  await requireAdmin();
+  const id = String(formData.get('id') || '');
+  if (!id) return;
+  const active = formData.get('active') === 'on';
+
+  const supabase = createAdminClient();
+  const session = await createClient();
+  const { data: signedIn } = await session.auth.getUser();
+
+  const { data } = await supabase
+    .from('promo_codes')
+    .update({ active, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select('code')
+    .maybeSingle();
+
+  await supabase.from('admin_audit').insert({
+    actor_id: signedIn?.user?.id || null,
+    action: 'promo_code_toggled',
+    note: `${data?.code || id} — ${active ? 'اتفتح' : 'اتقفل'}`,
+  });
+
+  revalidatePath('/promo-codes');
+  revalidatePath('/audit');
+}
+
+export async function deletePromoCode(formData) {
+  // Same gate as the rest: a server action is its own endpoint, so the
+  // admin role is checked here and not left to the panel layout.
+  await requireAdmin();
+  const id = String(formData.get('id') || '');
+  if (!id) return;
+
+  const supabase = createAdminClient();
+  const session = await createClient();
+  const { data: signedIn } = await session.auth.getUser();
+
+  const { data: row } = await supabase.from('promo_codes').select('code').eq('id', id).maybeSingle();
+  await supabase.from('promo_codes').delete().eq('id', id);
+
+  await supabase.from('admin_audit').insert({
+    actor_id: signedIn?.user?.id || null,
+    action: 'promo_code_deleted',
+    note: row?.code || id,
+  });
+
+  revalidatePath('/promo-codes');
+  revalidatePath('/audit');
+}

@@ -7,7 +7,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Icon from '../../components/Icon';
@@ -413,6 +413,21 @@ export default function SellerDashboard() {
           </Pressable>
         </View>
 
+        {/* Reports get their own wide row: they are a place he goes to look, not
+            a setting, and five cards in one line would squeeze the labels. */}
+        <Pressable onPress={() => router.push('/seller/reports')} testID="seller-reports" style={styles.reportCard}>
+          <Icon name="document-text-outline" size={18} color={COLORS.orange} />
+          <View style={{ flex: 1 }}>
+            <Txt size={13} weight="semi">
+              تقارير المحل
+            </Txt>
+            <Txt size={11} color={COLORS.muted}>
+              البيع والعمولة وصافي حسابك في الفترة اللي تختارها
+            </Txt>
+          </View>
+          <Icon name="chevron-back" size={16} color={COLORS.faint} />
+        </Pressable>
+
         <View style={styles.note}>
           <Icon name="information-circle-outline" size={14} color={COLORS.muted} />
           <Txt size={11} color={COLORS.muted} style={{ flex: 1, lineHeight: 18 }}>
@@ -717,6 +732,17 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.md,
   },
   linksRow: { flexDirection: 'row', gap: SPACE.sm },
+  reportCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.md,
+  },
   linkCard: {
     flex: 1,
     flexDirection: 'row',
