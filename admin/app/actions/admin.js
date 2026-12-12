@@ -26,6 +26,58 @@ export async function setProviderStatus(formData) {
   revalidatePath('/dashboard');
 }
 
+// A driver application is decided on one screen, with the documents in front of
+// the admin: approve, or reject with a reason the driver can read back. Both
+// paths write an audit row, so the panel can always say who let a driver in.
+export async function reviewDriver(formData) {
+  // A server action is its own endpoint: the panel layout does not run for it,
+  // so the admin role is checked here, at the top.
+  const admin = await requireAdmin();
+  const id = String(formData.get('id') || '');
+  const decision = String(formData.get('decision') || '');
+  const reason = String(formData.get('reason') || '').trim();
+
+  if (!id) return;
+  if (decision !== 'approved' && decision !== 'rejected') return;
+  // A rejection with no reason leaves the driver with nothing to fix.
+  if (decision === 'rejected' && !reason) return;
+
+  const supabase = createAdminClient();
+  const session = await createClient();
+  const { data: signedIn } = await session.auth.getUser();
+  const actor = signedIn?.user?.id || null;
+
+  const patch =
+    decision === 'approved'
+      ? {
+          status: 'approved',
+          verified: true,
+          verified_at: new Date().toISOString(),
+          verified_by: String(admin.full_name || admin.phone || admin.id),
+          reject_reason: null,
+        }
+      : { status: 'rejected', verified: false, reject_reason: reason };
+
+  const { error } = await supabase
+    .from('providers')
+    .update(patch)
+    .eq('id', id)
+    .eq('type', 'driver');
+
+  if (error) throw new Error(error.message);
+
+  await supabase.from('admin_audit').insert({
+    actor_id: actor,
+    action: decision === 'approved' ? 'driver_approved' : 'driver_rejected',
+    note: decision === 'approved' ? `driver ${id}` : `driver ${id}: ${reason}`,
+  });
+
+  revalidatePath('/couriers');
+  revalidatePath(`/couriers/${id}`);
+  revalidatePath('/dashboard');
+  redirect('/couriers');
+}
+
 // A shop that never gave its location from the device (or gave a wrong one) is
 // placed here. The source is written too, so the map can tell a confirmed
 // device fix from a position an admin set by hand.

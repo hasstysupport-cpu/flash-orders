@@ -2,7 +2,7 @@
 // role client because the admin panel reads across all users, orders and rides;
 // RLS still protects the mobile app, which never sees this key.
 
-import { createAdminClient } from './supabase/server';
+import { createAdminClient, createClient } from './supabase/server';
 
 // A failed query must never look like an empty list: two screens tonight showed
 // «مفيش ...» while the rows were there and the query had been refused. Reads go
@@ -232,7 +232,9 @@ export async function listCouriers() {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from('providers')
-    .select('id, name, status, phone, vehicle_type, created_at, areas(name), driver_locations(lat, lng, is_online, updated_at)')
+    .select(
+      'id, name, full_name, status, phone, vehicle_type, created_at, submitted_at, reject_reason, selfie_path, id_photo_path, doc_vehicle_path, vehicle_papers_path, areas(name), driver_locations(lat, lng, is_online, updated_at)',
+    )
     .eq('type', 'driver')
     .order('created_at', { ascending: false })
     .limit(200);
@@ -510,4 +512,65 @@ export async function listOrdersFiltered({ status, shop, number } = {}) {
   const rows = data || [];
   if (!shop) return rows;
   return rows.filter((row) => (row.providers?.name || '').includes(shop));
+}
+
+// --- one driver, with what he sent to be verified -------------------------
+
+// The review screen: the application as the driver submitted it, the four
+// verification photos, and the national ID number.
+//
+// The row is read with the service key, like every other panel read. The two
+// sensitive pieces are not: the ID number comes from admin_driver_documents(),
+// which checks is_admin() against the signed-in admin's own session and writes
+// an audit row, and the photo links are signed with that same session for two
+// minutes. The service key cannot read either of them, so it is not a second
+// door into someone's identity.
+export async function getDriverApplication(id) {
+  const supabase = createAdminClient();
+  const { data: provider, error } = await supabase
+    .from('providers')
+    .select(
+      'id, name, full_name, phone, status, vehicle_type, plate, bio, created_at, submitted_at, reject_reason, is_open, verified, verified_at, verified_by, owner_id, photo_path, vehicle_photo_path, areas(name)',
+    )
+    .eq('id', id)
+    .eq('type', 'driver')
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!provider) return null;
+
+  const session = await createClient();
+
+  const { data: docs, error: docsError } = await session.rpc('admin_driver_documents', {
+    p_provider_id: id,
+  });
+
+  if (docsError) throw new Error(docsError.message);
+
+  const documents = docs || {};
+  const twoMinutes = 120;
+
+  const signed = async (bucket, path) => {
+    if (!path) return null;
+    const { data } = await session.storage.from(bucket).createSignedUrl(path, twoMinutes);
+    return data?.signedUrl || null;
+  };
+
+  return {
+    provider,
+    idNumber: documents.id_number || null,
+    submittedAt: documents.submitted_at || provider.submitted_at || null,
+    // What he uploaded to be verified. Private bucket, admin session only.
+    documents: [
+      { key: 'selfie', label: 'الصورة الشخصية (سيلفي)', hint: 'مقارنة بالبطاقة', url: await signed('identity', documents.selfie_path) },
+      { key: 'id_card', label: 'بطاقة الرقم القومي', hint: 'الوشين لو ممكن', url: await signed('identity', documents.id_card_path) },
+      { key: 'vehicle', label: 'صورة المركبة', hint: 'المركبة اللي هيشتغل بيها', url: await signed('identity', documents.vehicle_photo_path) },
+      { key: 'papers', label: 'أوراق المركبة', hint: 'رخصة أو ملكية', url: await signed('identity', documents.vehicle_papers_path) },
+    ],
+    // What the customer is allowed to see: the face and the vehicle, nothing else.
+    customerPhotos: [
+      { key: 'face', label: 'صورته للعميل', url: await signed('driver-public', provider.photo_path) },
+      { key: 'vehicle', label: 'المركبة للعميل', url: await signed('driver-public', provider.vehicle_photo_path) },
+    ],
+  };
 }
