@@ -1240,9 +1240,53 @@ function pickFirstPhoto(label) {
   return false;
 }
 
+// Login and account creation, tapped the way a person does it: pick a role on
+// the login card, then «معندكش حساب؟ سجّل», which carries that role into the
+// register screen.
+function authPass() {
+  note('--- login and account creation ---');
+  launchFresh();
+  sleep(2000);
+  shot('a0-login');
+  if (tapText('طيار', { label: 'role-driver', optional: true })) {
+    sleep(1200);
+    shot('a1-login-driver');
+    if (tapId('go-register', { optional: true, label: 'go-register-driver' })) {
+      sleep(3500);
+      shot('a2-register-courier');
+      back();
+      sleep(2000);
+    } else note('auth: no «go-register» after picking طيار');
+  } else note('auth: no «طيار» chip on the login card');
+  if (tapText('عميل', { label: 'role-customer', optional: true })) {
+    sleep(1000);
+    if (tapId('go-register', { optional: true, label: 'go-register-customer' })) {
+      sleep(3500);
+      shot('a3-register-customer');
+      back();
+      sleep(1500);
+    }
+  } else note('auth: no «عميل» chip');
+}
+
+// The courier account screen on whatever state the database holds for it. The
+// state is set in the database, not tapped: the shot name comes in as SHOT so
+// pending, approved and refused do not overwrite each other.
+function courierAccountPass() {
+  const name = process.env.SHOT || '36-courier-account';
+  note(`--- courier account screen, state as set in the database (${name}) ---`);
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'cstate');
+  sleep(5000);
+  deepLink('courier/account', 'courier-account');
+  sleep(5000);
+  shot(name);
+}
+
 // A courier applying from scratch, the way a person does it: the form, three
 // pictures out of the phone's own gallery, the terms, then the account screen.
 function courierApplyPass() {
+  authPass();
   note('--- courier: the application, end to end ---');
   launchFresh();
   signIn(PROOF_PHONE, PROOF_PASSWORD, 'courier');
@@ -1285,6 +1329,10 @@ try {
   installApk();
   if (process.env.STAGE === 'courier') {
     courierApplyPass();
+  } else if (process.env.STAGE === 'auth') {
+    authPass();
+  } else if (process.env.STAGE === 'cstate') {
+    courierAccountPass();
   } else if (process.env.STAGE === 'fix') {
     fixPass();
   } else if (process.env.STAGE === 'account') {

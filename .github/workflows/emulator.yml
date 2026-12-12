@@ -11,6 +11,10 @@ on:
         description: which drive pass to run (1 = the full walk, proof = the states set in the database)
         required: false
         default: '1'
+      shot:
+        description: file name for a pass that photographs one screen (cstate)
+        required: false
+        default: ''
 jobs:
   run:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
@@ -74,7 +78,7 @@ jobs:
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/logo.png > /dev/null
             adb logcat -c
             (adb logcat -v threadtime > screens/logcat.txt 2>&1 &)
-            STAGE=${{ github.event.inputs.stage || '1' }} node scripts/drive.mjs
+            STAGE=${{ github.event.inputs.stage || '1' }} SHOT=${{ github.event.inputs.shot }} node scripts/drive.mjs
             adb logcat -d -v threadtime >> screens/logcat.txt 2>&1 || true
             adb logcat -d -b crash -v time > screens/crash-buffer.txt 2>&1 || true
       - uses: actions/upload-artifact@v4
