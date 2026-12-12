@@ -178,7 +178,7 @@ export default function ComplaintsScreen() {
                 testID={`complaint-cat-${item}`}
                 style={[styles.catChip, category === item && styles.catChipOn]}
               >
-                <Txt size={12} weight={category === item ? 'semi' : 'regular'} color={category === item ? COLORS.card : COLORS.ink}>
+                <Txt size={12} weight={category === item ? 'semi' : 'regular'} color={category === item ? COLORS.onAccent : COLORS.ink}>
                   {item}
                 </Txt>
               </Pressable>
@@ -199,7 +199,7 @@ export default function ComplaintsScreen() {
                   testID={`complaint-order-${order.id}`}
                   style={[styles.catChip, orderId === order.id && styles.catChipOn]}
                 >
-                  <Txt size={11} weight={orderId === order.id ? 'semi' : 'regular'} color={orderId === order.id ? COLORS.card : COLORS.ink}>
+                  <Txt size={11} weight={orderId === order.id ? 'semi' : 'regular'} color={orderId === order.id ? COLORS.onAccent : COLORS.ink}>
                     #{String(order.id).slice(0, 6).toUpperCase()} · {order.providers?.name || 'طلب'}
                   </Txt>
                 </Pressable>
@@ -322,7 +322,8 @@ const styles = StyleSheet.create({
   screenRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'flex-end' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' },
   catChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: COLORS.line, backgroundColor: COLORS.bg },
-  catChipOn: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  // Chosen means amber, the same as every other selected chip in the app.
+  catChipOn: { backgroundColor: COLORS.orange, borderColor: COLORS.orange },
   input: {
     minHeight: 140,
     borderRadius: RADIUS.sm,
