@@ -1056,9 +1056,101 @@ function v02Pass({ expectOpen = false } = {}) {
   note(`v02: order confirmation on screen: ${target('تم الطلب') ? 'yes' : 'no'}`);
 }
 
+// Every screen of the app, one file each, named in the order a person would
+// meet them. No browser renders and no substitutes: a screen that cannot be
+// reached is named in the notes instead.
+function scrollDown(times = 1) {
+  for (let i = 0; i < times; i += 1) {
+    adb(['shell', 'input', 'swipe', '360', '1250', '360', '650', '300']);
+    sleep(1200);
+  }
+}
+
+function allScreensPass() {
+  note('--- every screen, one file each ---');
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'all');
+  sleep(4500);
+  shot('01-home');
+  scrollDown(1);
+  shot('02-shop-list');
+
+  deepLink(`vendor/${QA_OPEN_SHOP}`, 'shop');
+  sleep(4500);
+  shot('03-shop');
+  tapText('أضف', { label: 'fill-cart', optional: true });
+  sleep(1500);
+
+  deepLink('cart', 'cart');
+  sleep(4500);
+  shot('04-cart');
+  scrollDown(1);
+  shot('05-checkout');
+
+  for (const [key, name] of [
+    ['placed', '06-order-placed'],
+    ['accepted', '07-order-accepted'],
+    ['preparing', '08-order-preparing'],
+    ['on_the_way', '09-order-on-the-way'],
+    ['confirmed', '10-order-confirmed'],
+  ]) {
+    deepLink(`order/${QA_ORDERS[key]}`, name);
+    sleep(4500);
+    shot(name);
+  }
+
+  deepLink('orders', 'orders');
+  sleep(4000);
+  shot('11-orders');
+
+  deepLink(`receipt/${QA_ORDERS.confirmed}`, 'receipt');
+  sleep(5000);
+  shot('12-receipt');
+
+  for (const [route, name] of [
+    ['favourites', '13-favourites'],
+    ['offers', '14-offers'],
+    ['notifications', '15-notifications'],
+    ['account', '16-account'],
+    ['profile-edit', '17-profile-edit'],
+    ['addresses', '18-addresses'],
+    [`conversation/${QA_OPEN_SHOP}`, '19-chat'],
+    ['complaints', '20-complaint'],
+  ]) {
+    deepLink(route, name);
+    sleep(4000);
+    shot(name);
+  }
+
+  launchFresh();
+  signIn(SELLER_PHONE, SELLER_PASSWORD, 'all-seller');
+  sleep(5000);
+  deepLink('seller', 'seller');
+  sleep(4500);
+  shot('21-seller-dashboard');
+  deepLink('seller/orders', 'seller-orders');
+  sleep(4000);
+  shot('22-seller-orders');
+  deepLink('seller/reports', 'seller-reports');
+  sleep(4500);
+  shot('23-seller-reports');
+
+  launchFresh();
+  signIn(COURIER_PHONE, COURIER_PASSWORD, 'all-courier');
+  sleep(5000);
+  deepLink('courier', 'courier');
+  sleep(4500);
+  shot('24-courier-dashboard');
+  deepLink('courier/orders', 'courier-orders');
+  sleep(4000);
+  shot('25-courier-orders');
+}
+
 try {
   installApk();
-  if (process.env.STAGE === 'v02') {
+  if (process.env.STAGE === 'all') {
+    allScreensPass();
+  } else if (process.env.STAGE === 'v02') {
     v02Pass();
   } else if (process.env.STAGE === 'v02open') {
     v02Pass({ expectOpen: true });
