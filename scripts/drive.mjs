@@ -939,9 +939,47 @@ function sellerPass2() {
   if (!target('تقارير')) note('the reports screen did not show its title');
 }
 
+// --- qa: the states, photographed for the cases -----------------------------
+// Every order below was set in the database, so each case is one screen for one
+// known state: D-08 needs the customer to see each status, D-12 needs a
+// delivered order with no cancel path, V-01 and V-02 need one open shop and one
+// closed one. Nothing is tapped through; each screen is opened by its route.
+const QA_ORDERS = {
+  placed: 'd9b4ad8c-b84a-4b47-aa51-fcaa9777618f',
+  accepted: 'afa88c03-d9ca-4251-8708-25b7d2234557',
+  preparing: '4cf7257c-aa28-4b5f-ad30-7aca53a04d73',
+  on_the_way: 'ea89ad27-eb8f-4141-8cb7-2499b1e1807d',
+  confirmed: '2add0728-a7c1-4455-9d2d-16ea3da3e31c',
+};
+const QA_OPEN_SHOP = '6c3492cf-9651-4f62-91ac-881bf397dcca';
+const QA_CLOSED_SHOP = 'af4f3fcb-f53a-484e-966a-af4419979bcb';
+
+function qaPass() {
+  note('--- qa: one screen per known state ---');
+  launchFresh();
+  signIn(PROOF_PHONE, PROOF_PASSWORD, 'qa');
+  sleep(4000);
+
+  for (const status of ['placed', 'accepted', 'preparing', 'on_the_way', 'confirmed']) {
+    deepLink(`order/${QA_ORDERS[status]}`, `qa-order-${status}`);
+    sleep(4500);
+    shot(`qa-d08-${status}`);
+  }
+
+  deepLink(`vendor/${QA_OPEN_SHOP}`, 'qa-open-shop');
+  sleep(4500);
+  shot('qa-v01-shop-open');
+
+  deepLink(`vendor/${QA_CLOSED_SHOP}`, 'qa-closed-shop');
+  sleep(4500);
+  shot('qa-v02-shop-closed');
+}
+
 try {
   installApk();
-  if (process.env.STAGE === 'seller') {
+  if (process.env.STAGE === 'qa') {
+    qaPass();
+  } else if (process.env.STAGE === 'seller') {
     sellerPass2();
   } else if (process.env.STAGE === 'proof') {
     proofPass();
