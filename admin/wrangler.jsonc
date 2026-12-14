@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flash-admin",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "vars": {
+    "NEXT_PUBLIC_SUPABASE_URL": "https://bbufyzatmeuhjmkoqrmc.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_q9Ki9A0G0zLU-I2ooCu2QQ_qqks4PQL"
+  },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "flash-admin" }]
+}

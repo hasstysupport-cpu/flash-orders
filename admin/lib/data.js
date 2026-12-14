@@ -511,3 +511,33 @@ export async function listOrdersFiltered({ status, shop, number } = {}) {
   if (!shop) return rows;
   return rows.filter((row) => (row.providers?.name || '').includes(shop));
 }
+
+// --- ride support reports ---------------------------------------------------
+// What a rider or a driver writes from the rides app. It is a ticket, not a
+// thread: one message, one status, and a note the person reads back in the app.
+// The row points at auth.users, not at profiles, so the names are read in a
+// second query instead of a join.
+export async function listRideSupportReports(status) {
+  const supabase = createAdminClient();
+  let query = supabase
+    .from('support_reports')
+    .select('id, created_at, updated_at, user_id, role, category, message, status, status_note, ride_id')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (status) query = query.eq('status', status);
+  const rows = await read(query);
+  const ids = [...new Set((rows || []).map((row) => row.user_id).filter(Boolean))];
+  if (!ids.length) return rows || [];
+  const { data: people } = await supabase.from('profiles').select('id, full_name, phone, role').in('id', ids);
+  const byId = Object.fromEntries((people || []).map((person) => [person.id, person]));
+  return rows.map((row) => ({ ...row, person: byId[row.user_id] || null }));
+}
+
+export async function rideSupportReportCounts() {
+  const supabase = createAdminClient();
+  const { data } = await supabase.from('support_reports').select('status');
+  return (data || []).reduce(
+    (totals, row) => ({ ...totals, [row.status]: (totals[row.status] || 0) + 1 }),
+    { open: 0, fixing: 0, closed: 0 },
+  );
+}

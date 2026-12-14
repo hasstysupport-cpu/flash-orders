@@ -65,6 +65,22 @@ export const COMPLAINT_STATUS = {
   closed: 'اتقفلت',
 };
 
+// The rides app's own tickets: one message from a rider or a driver, and the
+// status he reads back on his phone.
+export const RIDE_REPORT_STATUS = {
+  open: 'وصلنا',
+  fixing: 'بنشتغل عليه',
+  closed: 'اتحل',
+};
+
+export const RIDE_REPORT_CATEGORY = {
+  ride: 'مشكلة في المشوار',
+  driver: 'مشكلة مع السواق',
+  payment: 'فلوس أو حساب',
+  account: 'حسابي',
+  suggestion: 'اقتراح',
+};
+
 export const TICKET_STATUS = {
   open: 'مفتوحة',
   answered: 'اترد عليها',

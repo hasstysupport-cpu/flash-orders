@@ -14,6 +14,7 @@ const LINKS = [
   { href: '/users', label: 'المستخدمين' },
   { href: '/requests', label: 'طلبات الخدمة' },
   { href: '/complaints', label: 'الشكاوى' },
+  { href: '/tickets', label: 'بلاغات المشاوير' },
   { href: '/support', label: 'الدعم' },
   { href: '/areas', label: 'المناطق' },
   { href: '/categories', label: 'التصنيفات' },
